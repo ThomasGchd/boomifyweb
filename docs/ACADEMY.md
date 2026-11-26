@@ -19,7 +19,7 @@ Lors de sa première composition Acid, l'utilisateur a compris le principe du pi
 - `tests/guides.test.cjs` vérifie la structure et l'existence des cibles d'interface.
 
 ## Limites et suite
-- Le guide n'améliore pas le son du kick ; le travail audio est suivi séparément dans l'issue #5.
+- Le guide explique les rôles des sons. Le moteur de kick a désormais deux versions : Classic (rendu historique conservé) et Punch (attaque/assise expérimentales) ; leur qualité sonore reste à valider par l'utilisateur, comme décrit dans l'issue #5.
 - Ne pas imposer de vue « débutant » bridée : les tutoriels restent facultatifs pour tous les utilisateurs.
 - Éviter les tutoriels purement textuels à long terme : évoluer vers vérification de quelques actions, projet de départ et démonstrations sonores, **sans effacer le travail en cours**.
 - Validation utilisateur nécessaire : lisibilité, vraies étapes d'apprentissage, focus des bons contrôles et vérification que le panneau ne gêne pas la composition.
