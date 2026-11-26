@@ -14,7 +14,7 @@
           goal:'Comprendre pourquoi le kick seul ne fait pas tout le grave.',
           instruction:'Le kick crée l’impact régulier, la basse apporte du poids et le synthé Acid fournit le caractère résonant et filtré. Ils peuvent jouer ensemble, mais ne sont pas le même instrument.',
           check:'Tu sais quelle piste écouter pour juger le kick, la basse et la ligne Acid.',
-          tip:'Le kick natif actuel de Boomify est encore simple : son côté creux est aussi une limite de notre moteur. Tu n’as pas raté un réglage.',
+          tip:'Dans le séquenceur de batterie, compare les kicks « Classic » (son original) et « Punch » (attaque plus marquée). Une basse séparée peut apporter du poids, mais laisse de la place au kick dans le grave.',
           target:'#timeline',action:'Voir les pistes'
         },
         {
