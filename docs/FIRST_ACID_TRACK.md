@@ -1,6 +1,6 @@
 # BOOMIFY V2 — ÉTAPE 2 : Premier morceau Acid
 
-Statut : **prêt à commencer**. Porte de validation n°1 franchie le 18 novembre 2026 après dix tests fonctionnels et deux retests correctifs réussis. Aucune nouvelle fonctionnalité ne doit être introduite pendant ce test musical, sauf correction bloquante.
+Statut : **composition Acid en cours, étape 2 non validée**. La porte de validation n°1 a été franchie après dix tests fonctionnels et deux retests correctifs réussis. Les premiers essais musicaux ont révélé deux obstacles concrets, désormais traités expérimentalement sur la branche V2 : copier/coller de plusieurs clips à un endroit choisi et comparaison de kicks Classic/Punch. Les tutoriels Acid sont également intégrés pour guider un débutant. La validation de ces améliorations sur le PC utilisateur et une véritable ébauche Acid exportée restent nécessaires avant de clore cette étape.
 
 ## Objectif
 Composer une **première ébauche musicale Acid originale** intégralement dans Boomify, puis l'enregistrer, la rouvrir et exporter un WAV audible. Le but est de mesurer la capacité de l'outil à aider à créer, pas de juger la qualité artistique du morceau.
