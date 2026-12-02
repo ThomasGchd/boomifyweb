@@ -1,0 +1,12 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const source=fs.readFileSync(require('node:path').join(__dirname,'../app.js'),'utf8');
+const helper=source.slice(source.indexOf('function exportBarCount('),source.indexOf('async function saveWav('));
+const count=new Function(helper+'return exportBarCount')();
+test('empty arrangement exports one bar',()=>assert.equal(count({bars:8,tracks:[]}),1));
+test('preserves leading silence and ignores empty trailing MIDI clips',()=>assert.equal(count({bars:8,tracks:[{type:'synth',clips:[{start:2,bars:1,notes:[{}]},{start:7,bars:1,notes:[]}]}]}),3));
+test('drum hits determine last occupied bar',()=>assert.equal(count({bars:8,tracks:[{type:'drum',clips:[{start:4,bars:2,hits:{kick:[0,1]}},{start:7,bars:1,hits:{kick:[0]}}]}]}),6));
+test('loaded audio clips are bounded by arrangement',()=>assert.equal(count({bars:8,tracks:[{type:'audio',buffer:{},clips:[{start:6,bars:4}]}]}),8));
+test('missing audio is ignored',()=>assert.equal(count({bars:8,tracks:[{type:'audio',clips:[{start:7,bars:1}]}]}),1));
+test('offline scheduler uses trimmed duration',()=>{assert.match(source,/duration=exportBars\*barSec\(\)/);assert.match(source,/s<exportBars\*16;s\+\+\)scheduleStep/);});
