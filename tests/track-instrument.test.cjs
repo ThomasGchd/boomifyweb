@@ -19,9 +19,9 @@ function makeHandler(track){
  return {change:context.change,handlers};
 }
 test('Instrument list includes Acid, Bass, Lead, Pluck and Pad without duplicates',()=>{
- assert.equal(choices.length,5);
- assert.equal(new Set(Array.from(choices,c=>c[0])).size,5);
- assert.ok(Array.from(choices,c=>c[0]).includes('acid'));
+ assert.equal(choices.length,6);
+ assert.equal(new Set(Array.from(choices,c=>c[0])).size,6);
+ assert.ok(Array.from(choices,c=>c[0]).includes('acid'));assert.ok(Array.from(choices,c=>c[0]).includes('bassdesigner'));
 });
 test('Instrument dropdown marks exact selected preset and preserves other choices',()=>{
  const html=optionHTML('acid');

@@ -46,9 +46,11 @@ test('Both live and offline paths use the same kick engine module',()=>{
  const app=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
  assert.ok(html.indexOf('./kick-engine.js')>=0&&html.indexOf('./kick-engine.js')<html.indexOf('./app.js'));
- assert.ok(app.includes('window.BoomifyKicks.play(ac,dest,network,when,vel,kickStyle,makeNoise)'));
- assert.ok(app.includes('if(vel)playDrum(ac,dest,network,time,d,vel,t.kickStyle)'));
+ assert.ok(app.includes('window.BoomifyKicks.play(ac,dest,network,when,vel,kickStyle,makeNoise,ratio)'));
+ assert.ok(app.includes('if(vel)playDrumPad(ac,dest,network,time,d,vel,t)'));
  assert.ok(app.includes("kickStyle:type==='drum'?'classic':undefined"));
  assert.ok(app.includes("track.kickStyle='punch'"));
  assert.ok(app.includes('id="kickStyleSelect"'));
 });
+
+test('kick pitch ratio scales the full pitch envelope',()=>{const {ac,created}=makeAudioMock();play(ac,{}, {},0,1,'classic',()=>null,2);assert.deepEqual(created.find(n=>n.kind==='osc').frequency.events,[['set',330,0],['exp',90,.16]]);});
