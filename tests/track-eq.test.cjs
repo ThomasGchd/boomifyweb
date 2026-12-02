@@ -1,0 +1,12 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const source=fs.readFileSync(require('node:path').join(__dirname,'../app.js'),'utf8');
+const code=source.slice(source.indexOf('function eqGain('),source.indexOf('function createNetwork('));
+const {eqGain,createTrackEQ,syncTrackEQ}=new Function(code+'return {eqGain,createTrackEQ,syncTrackEQ}')();
+const ac={createBiquadFilter:()=>({frequency:{},gain:{},Q:{}})};
+test('legacy projects use neutral EQ',()=>assert.deepEqual(createTrackEQ(ac,{}).map(n=>n.gain.value),[0,0,0]));
+test('EQ bands have correct filter types and frequencies',()=>assert.deepEqual(createTrackEQ(ac,{}).map(n=>[n.type,n.frequency.value]),[['lowshelf',150],['peaking',1000],['highshelf',6000]]));
+test('gain clamping and invalid values',()=>assert.deepEqual([-20,20,NaN,Infinity,'5',undefined].map(eqGain),[-12,12,0,0,0,0]));
+test('live updates preserve independent bands',()=>{const n=createTrackEQ(ac,{});syncTrackEQ(n,{eqLow:-6,eqMid:3,eqHigh:8});assert.deepEqual(n.map(x=>x.gain.value),[-6,3,8]);});
+test('track graph routes through EQ and shares network with offline export',()=>{assert.ok(source.includes('shaper.connect(eq[0]);eq[0].connect(eq[1]);eq[1].connect(eq[2]);eq[2].connect(pan)'));assert.ok(source.includes('const network=createNetwork(ac)'));assert.ok(source.includes('syncTrackEQ(n.eq,t)'));});
