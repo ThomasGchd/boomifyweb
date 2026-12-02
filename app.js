@@ -331,7 +331,7 @@ function effectiveClipFx(t,c){return {...t,...clipFxOverrides(c)};}
 function hasClipFx(c){return Object.keys(clipFxOverrides(c)).length>0;}
 function createTrackProcessing(ac,t,pan,bpm,cache){
  const input=ac.createGain(),filter=ac.createBiquadFilter(),shaper=ac.createWaveShaper();filter.type='lowpass';filter.frequency.value=Math.min(20000,Math.max(120,t.cutoff));filter.Q.value=.8;shaper.curve=makeDistortion(t.drive);shaper.oversample='2x';
- input.connect(filter);filter.connect(shaper);const eq=createTrackEQ(ac,t);shaper.connect(eq[0]);eq[0].connect(eq[1]);eq[1].connect(eq[2]);const plugins=createTrackPlugins(ac,eq[2],pan,bpm,cache);
+ input.connect(filter);filter.connect(shaper);const eq=createTrackEQ(ac,t);shaper.connect(eq[0]);eq[0].connect(eq[1]);eq[1].connect(eq[2]);const plugins=createTrackPlugins(ac,eq[2],pan,t,bpm,cache);
  return {input,filter,shaper,eq,plugins};
 }
 function syncTrackProcessing(n,t){n.filter.frequency.value=t.cutoff;n.shaper.curve=makeDistortion(t.drive);syncTrackEQ(n.eq,t);syncTrackPlugins(n.plugins,t);}
