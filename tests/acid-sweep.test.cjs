@@ -1,0 +1,13 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const source=fs.readFileSync(require('node:path').join(__dirname,'../app.js'),'utf8');
+const code=source.slice(source.indexOf('function acidParam('),source.indexOf('function acidSlideFrom('));
+const sweep=new Function(code+'return acidClipSettings')();
+const track={inst:'acid',acidPeak:2800,acidResonance:12};
+const clip={acidSweep:{enabled:true,start:550,end:8000}};
+test('opening sweep reaches both endpoints and uses exponential interpolation',()=>{assert.equal(sweep(track,clip,0).acidPeak,550);assert.ok(Math.abs(sweep(track,clip,15).acidPeak-8000)<1e-8);assert.ok(Math.abs(sweep(track,clip,7.5).acidPeak-Math.sqrt(550*8000))<1e-8);});
+test('closing sweep and invalid input stay bounded',()=>{const c={acidSweep:{enabled:true,start:9000,end:100}};assert.equal(sweep(track,c,-2).acidPeak,8000);assert.ok(Math.abs(sweep(track,c,30).acidPeak-550)<1e-8);});
+test('old clips, disabled automation and other instruments are unchanged',()=>{assert.equal(sweep(track,{},5),track);assert.equal(sweep(track,{acidSweep:{enabled:false}},5),track);const lead={inst:'lead'};assert.equal(sweep(lead,clip,5),lead);});
+test('automation does not mutate track or clip and preserves resonance',()=>{assert.equal(sweep(track,clip,8).acidResonance,12);assert.equal(track.acidPeak,2800);assert.equal(clip.acidSweep.start,550);});
+test('copy and shared offline/live scheduling preserve automation',()=>{assert.ok(source.includes('clip.acidSweep={...copy.acidSweep}'));assert.ok(source.includes('acidClipSettings(t,c,step)'));assert.ok(source.includes('s<exportBars*16;s++)scheduleStep'));});
