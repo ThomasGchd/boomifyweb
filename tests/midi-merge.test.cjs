@@ -1,0 +1,15 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const source=fs.readFileSync(require('node:path').join(__dirname,'../app.js'),'utf8');
+const code=source.slice(source.indexOf('function midiClipSteps('),source.indexOf('function mergeSelectedMidi('));
+const {mergeMidiClips,midiClipSteps}=new Function(code+'return {mergeMidiClips,midiClipSteps}')();
+const track={id:'a',type:'synth'};
+const a={id:'1',start:2,bars:1,notes:[{step:14,length:2,pitch:36,accent:true}],acidSweep:{enabled:true,start:550,end:8000}};
+const b={id:'2',start:3,bars:1,notes:[{step:0,length:4,pitch:48,slide:true}]};
+const refs=[{track,clip:a},{track,clip:b}];
+test('merge offsets MIDI notes and preserves note expression',()=>{const c=mergeMidiClips(refs.reverse());assert.equal(c.bars,2);assert.equal(c.start,2);assert.equal(c.notes[1].step,16);assert.equal(c.notes[1].slide,true);assert.equal(c.notes[0].accent,true);assert.equal(midiClipSteps(c),32);});
+test('preserves per-bar sweeps without mutating sources',()=>{const c=mergeMidiClips(refs);assert.deepEqual(c.acidSweeps,[a.acidSweep,null]);c.acidSweeps[0].start=900;assert.equal(a.acidSweep.start,550);assert.equal(b.notes[0].step,0);});
+test('rejects gaps, other tracks and overlapping clips',()=>{assert.equal(mergeMidiClips([{track,clip:a},{track,clip:{...b,start:4}}]),null);assert.equal(mergeMidiClips([{track,clip:a},{track:{...track,id:'b'},clip:b}]),null);assert.equal(mergeMidiClips([{track,clip:a},{track,clip:{...b,start:2}}]),null);});
+test('merged clips can be merged again and preserve bar offsets',()=>{const c=mergeMidiClips(refs);const m=mergeMidiClips([{track,clip:c},{track,clip:{...b,start:4}}]);assert.equal(m.bars,3);assert.equal(m.notes[2].step,32);assert.equal(m.acidSweeps.length,3);});
+test('scheduler uses absolute clip-relative steps and note duration',()=>{assert.ok(source.includes('const step=(bar-c.start)*16+songStep%16'));assert.ok(source.includes('Math.min(n.length,midiClipSteps(c)-n.step)*dt'));assert.ok(source.includes('length:Math.min(len,midiClipSteps(c)-start)'));});
