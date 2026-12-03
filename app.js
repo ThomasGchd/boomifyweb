@@ -64,7 +64,7 @@ el.innerHTML=out;
 renderLoopRange();if(playing)updatePlayhead();else renderTransportCursor();
 }
 function renderClip(t,c){const cls=trackColor(t);let info=t.type==='drum'?'BEAT':t.type==='audio'?'AUDIO':t.inst.toUpperCase();let preview='';if(t.type==='drum'){const hs=Array.from({length:16},(_,i)=>DRUMS.filter(d=>c.hits?.[d]?.[i]).length);preview=`<div class="clip-preview"><div class="clip-steps">${hs.map(n=>`<i style="height:${Math.max(2,n*8)}px;opacity:${n?.9:.15}"></i>`).join('')}</div></div>`;}else if(t.type==='synth'){let ns=c.notes||[];let ymin=Math.min(...ns.map(n=>n.pitch),48),ymax=Math.max(...ns.map(n=>n.pitch),60);let span=Math.max(12,ymax-ymin+2);preview=`<div class="clip-preview"><svg class="clip-svg" preserveAspectRatio="none" viewBox="0 0 ${midiClipSteps(c)*10} 38">${ns.map(n=>`<rect x="${n.step*10+1}" y="${Math.max(1,36-((n.pitch-ymin)/span)*32)}" width="${Math.max(5,(Math.min(midiClipSteps(c)-n.step,n.length))*10-2)}" height="4" rx="1" fill="currentColor" opacity=".8"/>`).join('')}</svg></div>`;}else{preview=t.waveform?`<svg class="wave" viewBox="0 0 200 46" preserveAspectRatio="none"><path d="${t.waveform}" stroke="currentColor" fill="none" stroke-width="1.1" opacity=".65"/></svg>`:'<div class="clip-preview" style="font-size:10px;opacity:.7">♪ '+esc(t.sampleName||'Importer un son')+'</div>';}
-return `<div class="clip ${cls} ${clipSelection.size?clipSelection.has(c.id)?'selected':'':c.id===selection.clipId?'selected':''}" draggable="true" data-clip="${c.id}" data-track="${t.id}" title="${esc(t.name)} • mesure ${c.start+1} • double-clic pour éditer" style="left:calc(var(--barw) * ${c.start+(t.type==='audio'?(c.audioOffsetSteps||0)/16:0)} + 3px);width:calc(var(--barw) * ${t.type==='audio'&&t.buffer?Math.min(c.bars-(c.audioOffsetSteps||0)/16,(c.audioTrimSteps||c.audioStretchSteps||t.buffer.duration/stepSec())/16):c.bars} - 6px)"><div class="clip-top"><span>${info}${hasClipFx(c)?' · FX':''}</span><span class="clip-sub">${String(c.start+1).padStart(2,'0')}${c.bars>1?' → '+(c.start+c.bars):''}</span></div>${preview}${t.type==='audio'&&t.buffer?'<span data-audio-edge="left" title="Rogner le début" style="position:absolute;left:0;top:0;bottom:0;width:8px;cursor:ew-resize;background:#ffffff25;touch-action:none"></span><span data-audio-edge="right" title="Rogner la fin • Maj : stretch" style="position:absolute;right:0;top:0;bottom:0;width:8px;cursor:ew-resize;background:#ffffff25;touch-action:none"></span>':''}</div>`;}
+return `<div class="clip ${cls} ${clipSelection.size?clipSelection.has(c.id)?'selected':'':c.id===selection.clipId?'selected':''}" draggable="true" data-clip="${c.id}" data-track="${t.id}" title="${esc(t.name)} • mesure ${c.start+1} • double-clic pour éditer" style="left:calc(var(--barw) * ${c.start+(t.type==='audio'?(c.audioOffsetSteps||0)/16:0)} + 3px);width:calc(var(--barw) * ${t.type==='audio'&&t.buffer?Math.min(c.bars-(c.audioOffsetSteps||0)/16,(c.audioTrimSteps||c.audioStretchSteps||t.buffer.duration/stepSec())/16):c.bars} - 6px)"><div class="clip-top"><span>${info}${hasClipFx(c)?' · FX':''}</span><span class="clip-sub">${String(c.start+1).padStart(2,'0')}${c.bars>1?' → '+(c.start+c.bars):''}</span></div>${preview}${t.type==='audio'&&t.buffer?'<span data-audio-edge="left" title="Rogner le début sans déplacer le clip" style="position:absolute;left:0;top:0;bottom:0;width:8px;cursor:ew-resize;background:#ffffff25;touch-action:none"></span><span data-audio-edge="right" title="Rogner la fin • Maj : stretch" style="position:absolute;right:0;top:0;bottom:0;width:8px;cursor:ew-resize;background:#ffffff25;touch-action:none"></span>':''}</div>`;}
 function renderSelectionActions(){
  const refs=selectedClipRefs(),count=refs.length;
  $('#mergeMidi').disabled=!mergeMidiClips(refs);
@@ -821,14 +821,14 @@ $('#timeline').addEventListener('pointerdown',e=>{
 });
 $('#timeline').addEventListener('pointermove',e=>{
  const d=audioEdgeDrag;if(!d||d.pointer!==e.pointerId)return;
- const delta=Math.round((e.clientX-d.x)/d.px),min=d.left?Math.max(-d.trim,-d.start):1-d.len,max=d.left?d.len-1:Math.min(project.bars*16-d.start-d.len,d.stretch?Infinity:Math.floor(d.total-d.trim-d.len));
- d.delta=Math.max(min,Math.min(max,delta));const start=d.start+(d.left?d.delta:0),len=d.len+(d.left?-d.delta:d.delta);
+ const delta=Math.round((e.clientX-d.x)/d.px),min=d.left?-d.trim:1-d.len,max=d.left?d.len-1:Math.max(0,Math.min(project.bars*16-d.start-d.len,d.stretch?Infinity:Math.ceil(d.total-d.trim)-d.len));
+ d.delta=Math.max(min,Math.min(max,delta));const start=d.start,len=d.len+(d.left?-d.delta:d.delta);
  d.el.style.left='calc(var(--barw) * '+start/16+' + 3px)';d.el.style.width='calc(var(--barw) * '+len/16+' - 6px)';
 });
 function finishAudioEdge(e,cancel=false){
  const d=audioEdgeDrag;if(!d||d.pointer!==e.pointerId)return;audioEdgeDrag=null;d.el.draggable=true;
  if(cancel||!d.delta){renderTimeline();return;}
- const start=d.start+(d.left?d.delta:0),len=d.len+(d.left?-d.delta:d.delta),bar=Math.floor(start/16),offset=start%16,bars=Math.ceil((offset+len)/16);
+ const start=d.start,len=d.len+(d.left?-d.delta:d.delta),bar=d.c.start,offset=d.c.audioOffsetSteps||0,bars=Math.ceil((offset+len)/16);
  if(d.t.clips.some(x=>x!==d.c&&x.start<bar+bars&&x.start+x.bars>bar)){toast('Un autre clip occupe cette zone.');renderTimeline();return;}
  if(d.stretch){try{const A=window.OfflineAudioContext||window.webkitOfflineAudioContext;stretchedClipBuffer(new A(1,1,d.t.buffer.sampleRate),d.t,{audioStretchSteps:len});}catch(err){toast(err.message);renderTimeline();return;}d.c.audioStretchSteps=len;d.c.audioTrimStartSteps=0;d.c.audioTrimSteps=len;}
  else{d.c.audioTrimStartSteps=d.trim+(d.left?d.delta:0);d.c.audioTrimSteps=len;}
@@ -837,7 +837,7 @@ function finishAudioEdge(e,cancel=false){
 $('#timeline').addEventListener('pointerup',e=>finishAudioEdge(e));
 $('#timeline').addEventListener('pointercancel',e=>finishAudioEdge(e,true));
 $('#timeline').addEventListener('dragstart',e=>{
- const el=e.target.closest('.clip');if(!el)return;
+ const el=e.target.closest('.clip');if(!el)return;if(audioEdgeDrag||e.target.closest('[data-audio-edge]')){e.preventDefault();return;}
  const t=trackById(el.dataset.track),c=t?.clips.find(x=>x.id===el.dataset.clip);if(!c)return;
  const refs=selectedClipRefs(),ids=refs.some(x=>x.clip.id===c.id)?refs.map(x=>x.clip.id):[c.id];
  const lane=el.closest('.track-lane');
