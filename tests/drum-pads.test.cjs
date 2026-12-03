@@ -1,0 +1,16 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const source=fs.readFileSync(require('node:path').join(__dirname,'../app.js'),'utf8');
+const code=source.slice(source.indexOf('const drumSampleBuffers='),source.indexOf('function playDrum('));
+const calls=[];const DRUMS=['kick','clap','hat','open','ride','metal','snare','tom'];
+const {drumPadSettings,editDrumPad,drumPitchRatio,playDrumPad,drumSampleBuffers}=new Function('DRUMS','playDrum','bassSaturation','makeNoise',code+'return {drumPadSettings,editDrumPad,drumPitchRatio,playDrumPad,drumSampleBuffers}')(DRUMS,(...a)=>calls.push(a),()=>new Float32Array(2),()=>({}));
+const param=()=>({value:0,setValueAtTime(v){if(!Number.isFinite(v))throw Error('non-finite');},exponentialRampToValueAtTime(v){if(!Number.isFinite(v))throw Error('non-finite');}});
+const node=()=>({gain:param(),frequency:param(),Q:param(),playbackRate:param(),connect(){},start(){},stop(){}});
+const ac={sampleRate:44100,createGain:node,createOscillator:node,createBiquadFilter:node,createBufferSource:node,createWaveShaper:node};
+test('legacy pad keeps original level and pitch',()=>{assert.equal(drumPadSettings({},'kick').volume,100);assert.equal(drumPitchRatio(drumPadSettings({},'kick')),1);playDrumPad(ac,{}, {},1,'kick',.75,{kickStyle:'punch'});assert.equal(calls.at(-1)[5],.75);assert.equal(calls.at(-1)[7],1);});
+test('pad settings are immutable for undo and independent of neighbors',()=>{const t={};editDrumPad(t,'metal',{pitch:12,volume:50});const before=t.drumPads;editDrumPad(t,'metal',{drive:70});assert.equal(before.metal.drive,0);assert.equal(drumPadSettings(t,'kick').volume,100);assert.equal(drumPitchRatio(drumPadSettings(t,'metal')),2);});
+test('invalid pad values are clamped',()=>{const t={drumPads:{tom:{volume:400,pitch:-80,drive:NaN}}};assert.equal(drumPadSettings(t,'tom').volume,100);assert.equal(drumPadSettings(t,'tom').pitch,-12);assert.equal(drumPadSettings(t,'tom').drive,0);});
+test('four extra percussion voices schedule finite values',()=>{for(const kind of ['ride','metal','snare','tom'])playDrumPad(ac,{}, {},1,kind,.8,{drumPads:{[kind]:{pitch:12,drive:30}}});});
+test('sample replaces native voice, is pitch shifted and cached outside JSON',()=>{const sample={name:'hat.wav',dataUrl:'data:audio/wav;base64,abc'},t={drumPads:{hat:{sample,pitch:-12}}};drumSampleBuffers.set(sample,{});let src;const before=calls.length;playDrumPad({...ac,createBufferSource(){src=node();return src;}},{},{},1,'hat',.8,t);assert.equal(src.playbackRate.value,.5);assert.equal(calls.length,before);assert.equal(JSON.parse(JSON.stringify(t)).drumPads.hat.sample.name,'hat.wav');});
+test('old clips can add new hits and shared scheduler routes pads',()=>{assert.ok(source.includes('if(!Array.isArray(c.hits[d]))c.hits[d]=Array(16).fill(0)'));assert.ok(source.includes('if(vel)playDrumPad(ac,dest,network,time,d,vel,t)'));assert.ok(source.includes('await restoreDrumSamples(project.tracks)'));});

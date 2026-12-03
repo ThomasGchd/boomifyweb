@@ -1,0 +1,13 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const source=fs.readFileSync(require('node:path').join(__dirname,'../app.js'),'utf8');
+const code=source.slice(source.indexOf('const RANDOM_SCALES='),source.indexOf('let randomizerOpen='));
+const {randomOptions,randomPitchPool,generateMidiPattern,varyMidiPattern}=new Function(code+'return {randomOptions,randomPitchPool,generateMidiPattern,varyMidiPattern}')();
+const opts={root:5,scale:'phrygian',mode:'acid',octave:2,span:2,density:70,variation:45,seed:1234};
+test('same seed reproduces exact motif; different seeds vary',()=>{assert.deepEqual(generateMidiPattern(64,opts),generateMidiPattern(64,opts));assert.notDeepEqual(generateMidiPattern(64,opts),generateMidiPattern(64,{...opts,seed:4321}));});
+test('all generated notes fit selected scale, clip, piano range and do not overlap',()=>{for(const mode of ['melody','bass','arp','acid'])for(const scale of ['minor','major','phrygian','pentatonic','chromatic'])for(const seed of [0,1,123,4294967295]){const o={...opts,mode,scale,seed},pool=randomPitchPool(randomOptions(o)),ns=generateMidiPattern(128,o);assert.ok(ns.length>0);ns.forEach((n,i)=>{assert.ok(pool.includes(n.pitch)&&n.pitch>=24&&n.pitch<=83);assert.ok(n.step>=0&&n.length>=1&&n.step+n.length<=128);if(i)assert.ok(ns[i-1].step+ns[i-1].length<=n.step);});}});
+test('zero variation repeats the rhythm and pitches each bar',()=>{const ns=generateMidiPattern(32,{...opts,variation:0});assert.deepEqual(ns.filter(n=>n.step<16).map(n=>[n.step,n.pitch]),ns.filter(n=>n.step>=16).map(n=>[n.step-16,n.pitch]));});
+test('density and requested note length remain bounded',()=>{const a=generateMidiPattern(16,{...opts,density:100,mode:'melody',length:8});assert.equal(a.length,16);assert.ok(a.every(n=>n.length===1));const b=generateMidiPattern(16,{...opts,density:10});assert.ok(b.length>=1&&b.length<16);});
+test('variation preserves timing and articulation, does not mutate source',()=>{const ns=generateMidiPattern(32,opts),before=JSON.stringify(ns),v=varyMidiPattern(ns,{...opts,variation:100});assert.equal(JSON.stringify(ns),before);assert.deepEqual(v.map(({pitch,...n})=>n),ns.map(({pitch,...n})=>n));assert.notDeepEqual(v,ns);assert.deepEqual(varyMidiPattern(ns,{...opts,variation:0}),ns);});
+test('legacy clip edit is confirmed and uses history and normal note storage',()=>{assert.ok(source.includes('!confirm(\'Remplacer les notes de ce clip ?'));assert.ok(source.includes('c.notes=notes;randomizerOpen=true;markChange();renderAll()'));assert.ok(source.includes('generateMidiPattern(midiClipSteps(c),options)'));});
