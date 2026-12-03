@@ -292,9 +292,37 @@ function trimVocalSilence(){
  const t=selectedTrack(),c=selectedClip();if(!t?.buffer||!c||!isVocalTrack(t))return;
  const b=t.buffer,rate=b.sampleRate,channels=Array.from({length:b.numberOfChannels},(_,i)=>b.getChannelData(i));let peak=0;for(const ch of channels)for(const v of ch)peak=Math.max(peak,Math.abs(v));const threshold=Math.max(.001,peak*.025),active=i=>channels.some(ch=>Math.abs(ch[i])>=threshold);let first=0,last=b.length-1;while(first<last&&!active(first))first++;while(last>first&&!active(last))last--;if(first===last){toast('Aucune voix détectée.');return;}const ratio=(c.audioStretchSteps?c.audioStretchSteps*stepSec():b.duration)/b.duration,unit=ratio/(rate*stepSec());const begin=Math.max(0,first-Math.round(rate*.015))*unit,end=Math.min(b.length,last+Math.round(rate*.025))*unit;const oldStart=c.audioTrimStartSteps||0,oldEnd=oldStart+(c.audioTrimSteps||b.duration*ratio/stepSec());const a=Math.max(oldStart,begin),z=Math.min(oldEnd,end);if(z<=a){toast('Aucun signal dans la sélection.');return;}if(playing)stop();c.audioTrimStartSteps=a;c.audioTrimSteps=z-a;c.bars=Math.ceil(((c.audioOffsetSteps||0)+c.audioTrimSteps)/16);markChange();renderAll();toast('Silences de début et de fin rognés.');
 }
+function vocalTrimBounds(total,start,end,side,position){
+ const min=Math.min(total,.05),p=Math.max(0,Math.min(total,position));
+ return side==='left'?[Math.min(p,end-min),end]:[start,Math.max(start+min,p)];
+}
+function renderVocalTrim(t,c){
+ const total=c.audioStretchSteps||t.buffer.duration/stepSec(),a=c.audioTrimStartSteps||0,b=Math.min(total,a+(c.audioTrimSteps||total-a));
+ return '<div id="vocalTrimEditor" style="position:relative;height:100px;background:#172331;border:1px solid #536078;border-radius:6px;touch-action:none;overflow:hidden"><svg viewBox="0 0 200 46" preserveAspectRatio="none" style="width:100%;height:100%;color:#e3a5ce"><path d="'+t.waveform+'" stroke="currentColor" fill="none" stroke-width=".7"/></svg><div id="vocalTrimSelection" style="position:absolute;top:0;bottom:0;left:'+100*a/total+'%;width:'+100*(b-a)/total+'%;border:2px solid #c9baff;background:#c9baff18;box-shadow:0 0 0 1000px #080d1680;pointer-events:none"><span data-vocal-trim="left" style="position:absolute;left:0;top:0;bottom:0;width:12px;background:#c9baff;cursor:ew-resize;pointer-events:auto"></span><span data-vocal-trim="right" style="position:absolute;right:0;top:0;bottom:0;width:12px;background:#c9baff;cursor:ew-resize;pointer-events:auto"></span></div></div><p id="vocalTrimDuration">'+((b-a)*stepSec()).toFixed(2)+' s · Glisse les poignées pour conserver la partie utile.</p>';
+}
+let vocalTrimDrag=null;
+$('#editor').addEventListener('pointerdown',e=>{
+ const h=e.target.closest('[data-vocal-trim]');if(!h||e.button!==0)return;
+ const t=selectedTrack(),c=selectedClip();if(!t?.buffer||!c)return;
+ const total=c.audioStretchSteps||t.buffer.duration/stepSec(),a=c.audioTrimStartSteps||0,b=Math.min(total,a+(c.audioTrimSteps||total-a));
+ vocalTrimDrag={t,c,total,a,b,side:h.dataset.vocalTrim,pointer:e.pointerId,x:e.clientX,rect:$('#vocalTrimEditor').getBoundingClientRect()};h.setPointerCapture(e.pointerId);e.preventDefault();
+});
+$('#editor').addEventListener('pointermove',e=>{
+ const d=vocalTrimDrag;if(!d||d.pointer!==e.pointerId)return;
+ const p=(d.side==='left'?d.a:d.b)+(e.clientX-d.x)/d.rect.width*d.total;
+ const [a,b]=vocalTrimBounds(d.total,d.a,d.b,d.side,p);d.next=[a,b];const el=$('#vocalTrimSelection');el.style.left=100*a/d.total+'%';el.style.width=100*(b-a)/d.total+'%';$('#vocalTrimDuration').textContent=((b-a)*stepSec()).toFixed(2)+' s';
+});
+function finishVocalTrim(e,cancel=false){
+ const d=vocalTrimDrag;if(!d||d.pointer!==e.pointerId)return;vocalTrimDrag=null;if(cancel||!d.next){renderAudioEditor(d.t,d.c);return;}
+ const [a,b]=d.next,bars=Math.ceil(((d.c.audioOffsetSteps||0)+b-a)/16);
+ if(d.c.start+bars>project.bars||d.t.clips.some(x=>x!==d.c&&x.start<d.c.start+bars&&x.start+x.bars>d.c.start)){toast('Espace insuffisant.');renderAudioEditor(d.t,d.c);return;}
+ if(playing)stop();d.c.audioTrimStartSteps=a;d.c.audioTrimSteps=b-a;d.c.bars=bars;markChange();renderAll();
+}
+$('#editor').addEventListener('pointerup',e=>finishVocalTrim(e));
+$('#editor').addEventListener('pointercancel',e=>finishVocalTrim(e,true));
 function renderAudioSync(t,c){
  if(!t.buffer||!c)return '';
- return `<div class="sample-details"><b>Éditer le clip</b><p>Glisse le clip pour le placer. Bords : rogner. Maj + bord droit : stretch.</p>${isVocalTrack(t)?'<button class="btn small" id="trimVocalSilence">Rogner les silences</button>':''} <button class="btn small" id="resetAudioStretch">Original</button><details><summary>Réglages précis</summary><label>Durée (pas) <input id="audioStretchSteps" type="number" min="1" max="${project.bars*16}" value="${c.audioStretchSteps||Math.max(1,Math.round(t.buffer.duration/stepSec()))}"></label><label>Décalage départ (pas) <input id="audioOffsetSteps" type="number" min="0" max="15" value="${c.audioOffsetSteps||0}"></label><button id="applyAudioStretch">Appliquer</button></details></div>`;
+ return `<div class="sample-details"><b>Éditer le clip</b>${isVocalTrack(t)?renderVocalTrim(t,c):''}<p>Glisse le clip pour le placer. Bords : rogner. Maj + bord droit : stretch.</p>${isVocalTrack(t)?'<button class="btn small" id="trimVocalSilence">Rogner les silences</button>':''} <button class="btn small" id="resetAudioStretch">Original</button><details><summary>Réglages précis</summary><label>Durée (pas) <input id="audioStretchSteps" type="number" min="1" max="${project.bars*16}" value="${c.audioStretchSteps||Math.max(1,Math.round(t.buffer.duration/stepSec()))}"></label><label>Décalage départ (pas) <input id="audioOffsetSteps" type="number" min="0" max="15" value="${c.audioOffsetSteps||0}"></label><button id="applyAudioStretch">Appliquer</button></details></div>`;
 }
 function renderAudioEditor(t,c){$('#editor').innerHTML=`<div class="editor-top"><div class="editor-meta">◉ PISTE AUDIO <span style="color:#93a6bd">/ Lecture de samples et stems</span></div><div class="editor-actions"><button class="btn small accent" id="chooseSample">↥ ${t.sampleName?'Remplacer le son':'Importer un WAV / MP3'}</button></div></div><div class="sample-area"><div class="sample-box"><div class="sample-drop" id="sampleDrop"><div><span style="font-size:34px;color:#d3b7ff">♫</span><br><b>${t.sampleName?esc(t.sampleName):'Glisse un fichier audio ici'}</b><br><span class="help">ou clique pour choisir un fichier (WAV, MP3, OGG, FLAC… selon navigateur)</span></div></div>${t.buffer?'<canvas class="sample-wave" id="sampleWave" width="850" height="105"></canvas>':''}</div><div class="sample-details"><b style="color:#c9baff">${t.buffer?'Audio prêt à être placé':'Aucun audio chargé'}</b><p>${t.buffer?'Durée : '+t.buffer.duration.toFixed(2)+' s • '+(t.buffer.sampleRate/1000).toFixed(1)+' kHz':'Importe un fichier, puis clique sur une mesure libre de cette piste pour le placer dans le morceau.'}</p><p>${c?'Clip sélectionné, mesure '+(c.start+1)+', durée '+c.bars+' mesure(s).':'Aucun clip sélectionné.'}</p></div></div>`;$('#editor').insertAdjacentHTML('beforeend',renderAudioSync(t,c)+(isVocalTrack(t)&&t.buffer?'<details class="sample-details"><summary>Créer une nouvelle voix</summary>'+renderVocalLab()+'</details>':renderVocalLab()));if(t.buffer)drawWaveform(t);}
 let pluginsOpen=false;
