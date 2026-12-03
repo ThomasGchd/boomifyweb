@@ -176,23 +176,23 @@ function applyRandomizer(variation){
 }
 function acidGroupRefs(){return selectedClipRefs().filter(ref=>ref.track.type==='synth'&&ref.track.inst==='acid');}
 function renderAcidGroupControls(){
- const refs=acidGroupRefs();if(refs.length<2)return '';
- return '<div class="editor-actions" style="flex-wrap:wrap"><strong>Auto filtre multibloc · '+refs.length+' clips Acid</strong><label for="groupSweepStart">Début Hz</label><input id="groupSweepStart" type="number" min="550" max="8000" value="550" style="width:80px"><label for="groupSweepEnd">Fin Hz</label><input id="groupSweepEnd" type="number" min="550" max="8000" value="8000" style="width:80px"><button id="applyGroupSweep">Appliquer à la sélection</button></div>';
+ const refs=acidGroupRefs();if(!refs.length)return '';
+ return '<div class="editor-actions" style="flex-wrap:wrap"><strong>Auto filtre multibloc · '+refs.length+' clips Acid</strong><label for="groupSweepShape">Forme</label><select id="groupSweepShape"><option value="up">Ascendant</option><option value="updown">Ascendant + descendant</option></select><label for="groupSweepStart">Début Hz</label><input id="groupSweepStart" type="number" min="550" max="8000" value="550" style="width:80px"><label for="groupSweepEnd">Cible / pic Hz</label><input id="groupSweepEnd" type="number" min="550" max="8000" value="8000" style="width:80px"><button id="applyGroupSweep">Appliquer à la sélection</button></div>';
 }
-function planAcidGroupSweep(refs,start,end){
+function planAcidGroupSweep(refs,start,end,shape='up'){
  if(!refs.length)return [];
  const first=Math.min(...refs.map(r=>r.clip.start)),last=Math.max(...refs.map(r=>r.clip.start+r.clip.bars));
- const total=(last-first)*16;
- const hz=step=>start*(end/start)**(step/Math.max(1,total-1));
+ const total=(last-first)*16,peak=Math.floor((total-1)/2);
+ const hz=step=>{const p=shape==='updown'?(step<=peak?step/Math.max(1,peak):(total-1-step)/Math.max(1,total-1-peak)):step/Math.max(1,total-1);return start*(end/start)**p;};
  return refs.map(({clip})=>({clip,sweeps:Array.from({length:clip.bars},(_,i)=>{
  const offset=(clip.start-first+i)*16;
- return {enabled:true,start:hz(offset),end:hz(offset+15)};
+ return {enabled:true,start:hz(offset),end:hz(offset+15),...(shape==='updown'&&peak>offset&&peak<offset+15?{peak:end,peakStep:peak-offset}:{})};
  })}));
 }
 function applyAcidGroupSweep(){
- const refs=acidGroupRefs();if(refs.length<2)return;
+ const refs=acidGroupRefs();if(!refs.length)return;
  const start=acidParam(Number($('#groupSweepStart').value),550,550,8000),end=acidParam(Number($('#groupSweepEnd').value),8000,550,8000);
- const plan=planAcidGroupSweep(refs,start,end);
+ const plan=planAcidGroupSweep(refs,start,end,$('#groupSweepShape').value);
  for(const {clip,sweeps} of plan){clip.acidSweeps=sweeps;delete clip.acidSweep;}
  markChange();renderAll();toast('Auto filtre appliqué à '+refs.length+' clips Acid.');
 }
@@ -552,7 +552,9 @@ function acidClipSettings(track,clip,step){
  if(track.inst!=='acid'||sweep?.enabled!==true)return track;
  const start=acidParam(sweep.start,550,550,8000),end=acidParam(sweep.end,8000,550,8000);
  const pos=Math.max(0,Math.min(15,clip.acidSweeps?step%16:step))/15;
- return {...track,acidPeak:start*(end/start)**pos};
+ const p=Number(sweep.peakStep)/15,peak=acidParam(sweep.peak,8000,550,8000);
+ const value=Number.isFinite(p)&&p>0&&p<1?(pos<=p?start*(peak/start)**(pos/p):peak*(end/peak)**((pos-p)/(1-p))):start*(end/start)**pos;
+ return {...track,acidPeak:value};
 }
 function acidSlideFrom(notes,n){
  if(n.slide!==true)return null;
