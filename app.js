@@ -191,7 +191,25 @@ function renderPianoEditor(t,c){const steps=midiClipSteps(c);const prevScroll=$(
 $('#instSelect').value=t.inst;$('#noteLen').value=String(noteLength);const sc=$('#pianoScroll');const desired=['bass','bassdesigner','acid'].includes(t.inst)?42:t.inst==='pad'?54:62;const desiredIndex=83-desired;sc.scrollTop=scrollTop!==null?scrollTop:Math.max(0,desiredIndex*23-160);sc.scrollLeft=scrollLeft;pianoViewKey=viewKey;if(playing)updatePlayhead();}
 let vocalModelPromise=null,vocalDraft=null,vocalBusy=false,vocalPreviewUrl=null;
 function renderVocalLab(){
- return `<div class="sample-details"><b>Vocal Lab · Kokoro (anglais)</b><p>Voix neuronales locales. Premier lancement : téléchargement du modèle. Aucun abonnement.</p><label>Texte <input id="vocalText" maxlength="240" value="This is level zero"></label><label>Voix <select id="vocalVoice"><optgroup label="Féminines"><option value="af_heart">Heart</option><option value="af_bella">Bella</option><option value="bf_emma">Emma</option></optgroup><optgroup label="Masculines"><option value="am_michael">Michael</option><option value="am_fenrir">Fenrir</option><option value="bm_fable">Fable</option></optgroup></select></label><label>Style <select id="vocalStyle"><option value="clean">Naturel</option><option value="dark">Sombre</option><option value="hard">Industrial</option></select></label><label>Vitesse <input id="vocalSpeed" type="number" min=".5" max="2" step=".1" value="1"></label><label>BPM <input id="vocalBpm" type="number" min="50" max="240" value="${project.bpm}"></label><label>Durée cible <select id="vocalBeats"><option value="0">Libre</option><option value="1">1 temps</option><option value="2">2 temps</option><option value="4">1 mesure</option><option value="8">2 mesures</option><option value="16">4 mesures</option></select></label><button id="speakVocal">Générer / préécouter</button><button id="insertNeuralVocal" ${vocalDraft?'':'disabled'}>Insérer WAV</button><p id="vocalStatus" aria-live="polite">${vocalDraft?'Dernière voix prête à insérer.':'Prêt'}</p><audio id="vocalPreview" controls ${vocalPreviewUrl?'src="'+vocalPreviewUrl+'"':''}></audio><details><summary>Ancienne topline synthétique (expérimentale)</summary><label>Notes <input id="vocalNotes" value="F3 Ab3 C4 F3"></label><label>Voyelle <select id="vocalVowel"><option>a</option><option>o</option><option>e</option><option>u</option></select></label><label>Durée <select id="vocalLength"><option value="2">1/8</option><option value="4" selected>1/4</option><option value="8">1/2</option></select></label><button id="generateVocal">Générer une piste WAV</button></details></div>`;
+ return `<div class="sample-details"><b>Vocal Lab · Kokoro (anglais)</b><p>Voix neuronales locales. Premier lancement : téléchargement du modèle. Aucun abonnement.</p><label>Texte <input id="vocalText" maxlength="240" value="This is level zero"></label><label>Voix <select id="vocalVoice"><optgroup label="Féminines"><option value="af_heart">Heart</option><option value="af_bella">Bella</option><option value="bf_emma">Emma</option></optgroup><optgroup label="Masculines"><option value="am_michael">Michael</option><option value="am_fenrir">Fenrir</option><option value="bm_fable">Fable</option></optgroup></select></label><label>Style <select id="vocalStyle"><option value="clean">Naturel</option><option value="dark">Sombre</option><option value="hard">Industrial</option></select></label><label>Vitesse <input id="vocalSpeed" type="number" min=".5" max="2" step=".1" value="1"></label><label>BPM <input id="vocalBpm" type="number" min="50" max="240" value="${project.bpm}"></label><label>Time-stretch (pitch conservé) <select id="vocalBeats"><option value="0">Libre</option><option value="1">1 temps</option><option value="2">2 temps</option><option value="4">1 mesure</option><option value="8">2 mesures</option><option value="16">4 mesures</option></select></label><button id="speakVocal">Générer / préécouter</button><button id="insertNeuralVocal" ${vocalDraft?'':'disabled'}>Insérer WAV</button><p id="vocalStatus" aria-live="polite">${vocalDraft?'Dernière voix prête à insérer.':'Prêt'}</p><audio id="vocalPreview" controls ${vocalPreviewUrl?'src="'+vocalPreviewUrl+'"':''}></audio><details><summary>Ancienne topline synthétique (expérimentale)</summary><label>Notes <input id="vocalNotes" value="F3 Ab3 C4 F3"></label><label>Voyelle <select id="vocalVowel"><option>a</option><option>o</option><option>e</option><option>u</option></select></label><label>Durée <select id="vocalLength"><option value="2">1/8</option><option value="4" selected>1/4</option><option value="8">1/2</option></select></label><button id="generateVocal">Générer une piste WAV</button></details></div>`;
+}
+// Waveform-similarity overlap-add: change duration without resampling pitch.
+function stretchVocalPCM(input,rate,targetSeconds){
+ const size=Math.max(1,Math.round(targetSeconds*rate)),ratio=size/input.length;
+ if(Math.abs(ratio-1)<.001)return input;
+ if(ratio<.25||ratio>4)throw Error('Stretch limité à 25–400 % : ajuste la vitesse ou la durée cible.');
+ const frame=Math.min(input.length,Math.max(32,Math.round(rate*.04))),hop=Math.max(1,Math.floor(frame/2)),search=Math.round(rate*.012);
+ if(input.length<64)throw Error('Voix trop courte pour le stretch.');
+ const out=new Float32Array(size+frame),weights=new Float32Array(size+frame);
+ for(let pos=0;pos<size;pos+=hop){
+ const expected=Math.min(input.length-frame,Math.max(0,Math.round(pos/ratio)));let best=expected,bestScore=-Infinity;
+ if(pos>0){
+ const lo=Math.max(0,expected-search),hi=Math.min(input.length-frame,expected+search);
+ for(let p=lo;p<=hi;p+=4){let cross=0,aa=0,bb=0;for(let j=0;j<hop;j+=4){const x=weights[pos+j]>1e-6?out[pos+j]/weights[pos+j]:0,y=input[p+j];cross+=x*y;aa+=x*x;bb+=y*y;}const score=cross/Math.sqrt(aa*bb+1e-12)-.015*Math.abs(p-expected)/Math.max(1,search);if(score>bestScore){bestScore=score;best=p;}}
+ }
+ for(let j=0;j<frame;j++){const w=pos===0&&j<hop?1:Math.max(.0001,.5-.5*Math.cos(2*Math.PI*j/(frame-1)));out[pos+j]+=input[best+j]*w;weights[pos+j]+=w;}
+ }
+ const result=new Float32Array(size);for(let i=0;i<size;i++){const fade=Math.min(1,(size-i)/Math.max(1,Math.round(rate*.005)));result[i]=(weights[i]>1e-6?out[i]/weights[i]:0)*fade;}return result;
 }
 async function generateNeuralVocal(){
  if(vocalBusy)return;
@@ -206,8 +224,9 @@ async function generateNeuralVocal(){
  const raw=await model.generate(phrase,{voice,speed});
  if(!raw.audio?.length||!raw.sampling_rate)throw Error('Audio vide');
  const A=window.OfflineAudioContext||window.webkitOfflineAudioContext,rate=44100,original=raw.audio.length/raw.sampling_rate,target=beats?beats*60/bpm:original;
- const ac=new A(1,Math.ceil(target*rate),rate),buffer=ac.createBuffer(1,raw.audio.length,raw.sampling_rate);buffer.copyToChannel(raw.audio,0);
- const src=ac.createBufferSource();src.buffer=buffer;src.playbackRate.value=original/target;
+ const pcm=beats?stretchVocalPCM(raw.audio,raw.sampling_rate,target):raw.audio;
+ const ac=new A(1,Math.ceil(target*rate),rate),buffer=ac.createBuffer(1,pcm.length,raw.sampling_rate);buffer.copyToChannel(pcm,0);
+ const src=ac.createBufferSource();src.buffer=buffer;
  const gain=ac.createGain();gain.gain.value=.8;
  if(style==='clean')src.connect(gain);else{const filter=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.value=style==='dark'?1400:3500;const shaper=ac.createWaveShaper();shaper.curve=Float32Array.from({length:2048},(_,i)=>Math.tanh((i/1023.5-1)*(style==='dark'?1.5:5)));src.connect(filter);filter.connect(shaper);shaper.connect(gain);}
  gain.connect(ac.destination);src.start();const rendered=await ac.startRendering();
