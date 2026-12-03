@@ -201,7 +201,7 @@ async function generateNeuralVocal(){
  const status=msg=>{if($('#vocalStatus'))$('#vocalStatus').textContent=msg;};
  try{
  status('Chargement du moteur vocal…');
- if(!vocalModelPromise)vocalModelPromise=import('https://esm.sh/kokoro-js@1.2.1').then(m=>m.KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX',{dtype:'q8',device:'wasm'})).catch(e=>{vocalModelPromise=null;throw e;});
+ if(!vocalModelPromise)vocalModelPromise=import('https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm').then(m=>m.KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX',{dtype:'q8',device:'wasm'})).catch(e=>{vocalModelPromise=null;throw e;});
  const model=await vocalModelPromise;status('Génération de la voix…');
  const raw=await model.generate(phrase,{voice,speed});
  if(!raw.audio?.length||!raw.sampling_rate)throw Error('Audio vide');
