@@ -2,12 +2,37 @@
    Existing projects remain on 'classic'; new Drum Rack tracks start on 'punch'. */
 (() => {
   'use strict';
-  const STYLES = Object.freeze(['classic', 'punch']);
-  const normalize = style => style === 'punch' ? 'punch' : 'classic';
+  const STYLES = Object.freeze(['classic', 'punch', 'hardstyle']);
+  const normalize = style => STYLES.includes(style) ? style : 'classic';
 
-  function play(ac, dest, network, when, velocity, style, noiseProvider, pitchRatio=1) {
+  function play(ac, dest, network, when, velocity, style, noiseProvider, pitchRatio=1, designer={}) {
     const vel = Math.max(0, Math.min(1, Number(velocity) || 0));
     if (!vel) return;
+    if (normalize(style) === 'hardstyle') {
+      const bound=(v,d,min,max)=>Number.isFinite(v)?Math.max(min,Math.min(max,v)):d;
+      const hz=bound( designer.hz,55,20,180)*pitchRatio;
+      const duration=bound(designer.decay,350,80,900)/1000;
+      const punch=bound(designer.punch,65,0,100)/100;
+      const drive=bound(designer.drive,65,0,100)/100;
+      const sweep=bound(designer.sweep,12,0,36);
+      const tail=ac.createOscillator(),env=ac.createGain(),shape=ac.createWaveShaper(),out=ac.createGain();
+      tail.type='sine';tail.frequency.setValueAtTime(hz*2**(sweep/12),when);
+      tail.frequency.exponentialRampToValueAtTime(hz,when+.055);
+      env.gain.setValueAtTime(.0001,when);env.gain.linearRampToValueAtTime(.8,when+.008);
+      env.gain.exponentialRampToValueAtTime(.0001,when+duration);
+      const curve=new Float32Array(2048),k=1+drive*18;
+      for(let i=0;i<curve.length;i++)curve[i]=Math.tanh(k*(2*i/(curve.length-1)-1))/Math.tanh(k);
+      shape.curve=curve;shape.oversample='2x';out.gain.value=.55*vel;
+      tail.connect(env);env.connect(shape);shape.connect(out);out.connect(dest);
+      tail.start(when);tail.stop(when+duration+.01);
+      if(punch>0){
+        const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';
+        o.frequency.setValueAtTime(190,when);o.frequency.exponentialRampToValueAtTime(65,when+.045);
+        g.gain.setValueAtTime(Math.max(.0001,.55*vel*punch),when);g.gain.exponentialRampToValueAtTime(.0001,when+.065);
+        o.connect(g);g.connect(dest);o.start(when);o.stop(when+.07);
+      }
+      return;
+    }
     if (normalize(style) === 'classic') {
       // Exact V2 classic voice: preserve the sound of legacy JSON and autosaves.
       const o = ac.createOscillator(), g = ac.createGain();
