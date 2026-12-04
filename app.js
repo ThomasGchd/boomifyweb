@@ -400,6 +400,7 @@ function renderFx(){const track=selectedTrack();if(!track){$('#fxStrip').innerHT
 function drawWaveform(t){const canvas=$('#sampleWave');if(!canvas||!t.buffer)return;const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height,ch=t.buffer.getChannelData(0);c.clearRect(0,0,w,h);c.fillStyle='#12212f';c.fillRect(0,0,w,h);c.strokeStyle='#e3a5ce';c.lineWidth=1;for(let x=0;x<w;x++){let a=Math.floor(x/w*ch.length),b=Math.min(ch.length,Math.floor((x+1)/w*ch.length));let min=1,max=-1;let jump=Math.max(1,Math.floor((b-a)/40));for(let k=a;k<b;k+=jump){let v=ch[k];if(v<min)min=v;if(v>max)max=v;}c.beginPath();c.moveTo(x,h/2-min*h*.43);c.lineTo(x,h/2-max*h*.43);c.stroke();}}
 function waveformPath(buffer){let ch=buffer.getChannelData(0),s=[];for(let x=0;x<200;x++){let a=Math.floor(x/200*ch.length),b=Math.min(ch.length,Math.floor((x+1)/200*ch.length));let max=0,step=Math.max(1,Math.floor((b-a)/18));for(let i=a;i<b;i+=step)max=Math.max(max,Math.abs(ch[i]));s.push(`M${x} ${23-max*20}L${x} ${23+max*20}`);}return s.join('');}
 function midiClipSteps(c){return Math.max(1,Math.min(64,Number(c?.bars)||1))*16;}
+const mergeClipAutomation=(clips,key)=>{const a=clips[0][key];if(!a)return clips.every(c=>!c[key])?{ok:true}:{ok:false};const fields=["kind","shape","start","end"];const total=clips.reduce((n,c)=>n+c.bars,0),from=a.from??0,to=clips[clips.length-1][key]?.to??1;let offset=0;for(const c of clips){const v=c[key];if(!v||fields.some(k=>v[k]!==a[k]))return {ok:false};const expectedFrom=from+(to-from)*offset/total;offset+=c.bars;const expectedTo=from+(to-from)*offset/total;if(Math.abs((v.from??0)-expectedFrom)>1e-6||Math.abs((v.to??1)-expectedTo)>1e-6)return {ok:false};}return {ok:true,value:{...a,from,to}};};
 function mergeMidiClips(refs){
  if(refs.length<2||refs.some(r=>r.track.type!=='synth'||r.track.id!==refs[0].track.id))return null;
  const clips=refs.map(r=>r.clip).sort((a,b)=>a.start-b.start);
@@ -413,13 +414,14 @@ function mergeMidiClips(refs){
   end+=c.bars;
  }
  if(end-clips[0].start>8)return null;
- return {id:clips[0].id,start:clips[0].start,bars:end-clips[0].start,notes,acidSweeps:sweeps,...(clips[0].fxOverrides?{fxOverrides:{...clips[0].fxOverrides}}:{})};
+ const volume=mergeClipAutomation(clips,'volumeAutomation'),dj=mergeClipAutomation(clips,'djAutomation');if(!volume.ok||!dj.ok)return null;
+ return {id:clips[0].id,start:clips[0].start,bars:end-clips[0].start,notes,acidSweeps:sweeps,...(volume.value?{volumeAutomation:volume.value}:{}),...(dj.value?{djAutomation:dj.value}:{}),...(clips[0].fxOverrides?{fxOverrides:{...clips[0].fxOverrides}}:{})};
 }
 const splitMidiClip=(c,cuts,newId)=>{const bounds=[0,...cuts,c.bars];return bounds.slice(0,-1).map((from,i)=>{const to=bounds[i+1],a=from*16,b=to*16;const part=JSON.parse(JSON.stringify(c));part.id=i?newId():c.id;part.start=c.start+from;part.bars=to-from;part.notes=(c.notes||[]).flatMap(n=>{const lo=Math.max(a,n.step),hi=Math.min(b,n.step+n.length);return hi>lo?[{...n,step:lo-a,length:hi-lo}]:[]});if(c.acidSweeps)part.acidSweeps=part.acidSweeps.slice(from,to);if(c.volumeAutomation){const v=c.volumeAutomation,lo=v.from??0,hi=v.to??1;part.volumeAutomation={...v,from:lo+(hi-lo)*from/c.bars,to:lo+(hi-lo)*to/c.bars};}if(c.djAutomation){const v=c.djAutomation,lo=v.from??0,hi=v.to??1;part.djAutomation={...v,from:lo+(hi-lo)*from/c.bars,to:lo+(hi-lo)*to/c.bars};}return part;});};
 function splitSelectedMidi(all=false){const refs=selectedClipRefs();if(refs.length!==1||refs[0].track.type!=='synth'||refs[0].clip.bars<2)return;const {track,clip}=refs[0];let cuts;if(all)cuts=Array.from({length:clip.bars-1},(_,i)=>i+1);else{const value=prompt('Couper après combien de mesures ? (1 à '+(clip.bars-1)+')','1');if(value===null)return;const cut=Number(value);if(!Number.isInteger(cut)||cut<1||cut>=clip.bars){toast('Mesure de coupe invalide.');return;}cuts=[cut];}const parts=splitMidiClip(clip,cuts,uid);if(playing)stop();track.clips=track.clips.flatMap(c=>c.id===clip.id?parts:[c]);clipSelection=new Set(parts.map(c=>c.id));selection={trackId:track.id,clipId:parts[0].id};markChange();renderAll();toast(parts.length+' blocs MIDI créés.');}
 function mergeSelectedMidi(){
  const refs=selectedClipRefs(),merged=mergeMidiClips(refs);
- if(!merged){toast('Sélectionne 2 à 8 mesures MIDI contiguës sur une seule piste avec les mêmes effets locaux.');return;}
+ if(!merged){toast('Sélectionne 2 à 8 mesures MIDI contiguës sur une seule piste avec les mêmes effets locaux et automations compatibles.');return;}
  if(playing)stop();
  const t=refs[0].track,ids=new Set(refs.map(r=>r.clip.id));
  t.clips=t.clips.filter(c=>!ids.has(c.id));t.clips.push(merged);
