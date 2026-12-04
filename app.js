@@ -76,7 +76,7 @@ function renderClip(t,c){const cls=trackColor(t);let info=t.type==='drum'?'BEAT'
 return `<div class="clip ${cls} ${clipSelection.size?clipSelection.has(c.id)?'selected':'':c.id===selection.clipId?'selected':''}" draggable="true" data-clip="${c.id}" data-track="${t.id}" title="${esc(t.name)} • mesure ${c.start+1} • double-clic pour éditer" style="left:calc(var(--barw) * ${c.start+(t.type==='audio'?(c.audioOffsetSteps||0)/16:0)} + 3px);width:calc(var(--barw) * ${t.type==='audio'&&t.buffer?Math.min(c.bars-(c.audioOffsetSteps||0)/16,(c.audioTrimSteps||c.audioStretchSteps||t.buffer.duration/stepSec())/16):c.bars} - 6px)"><div class="clip-top"><span>${info}${hasClipFx(c)?' · FX':''}</span><span class="clip-sub">${String(c.start+1).padStart(2,'0')}${c.bars>1?' → '+(c.start+c.bars):''}</span></div>${preview}${t.type==='audio'&&t.buffer?'<span data-audio-edge="left" title="Rogner le début sans déplacer le clip" style="position:absolute;left:0;top:0;bottom:0;width:8px;cursor:ew-resize;background:#ffffff25;touch-action:none"></span><span data-audio-edge="right" title="Rogner la fin • Maj : stretch" style="position:absolute;right:0;top:0;bottom:0;width:8px;cursor:ew-resize;background:#ffffff25;touch-action:none"></span>':''}</div>`;}
 function renderSelectionActions(){
  const refs=selectedClipRefs(),count=refs.length;
- $('#mergeMidi').disabled=!mergeMidiClips(refs);
+ $('#mergeMidi').disabled=!mergeMidiClips(refs);const canSplit=count===1&&refs[0].track.type==='synth'&&refs[0].clip.bars>1;$('#splitMidi').disabled=!canSplit;$('#splitMidiAll').disabled=!canSplit;
  $('#duplicateClip').disabled=!count;
  $('#duplicateClip').textContent=count>1?'⧉ Dupliquer '+count+' clips':'⧉ Dupliquer →';
  $('#clearClip').disabled=count!==1||selectedKind()==='audio';
@@ -414,6 +414,8 @@ function mergeMidiClips(refs){
  if(end-clips[0].start>8)return null;
  return {id:clips[0].id,start:clips[0].start,bars:end-clips[0].start,notes,acidSweeps:sweeps,...(clips[0].fxOverrides?{fxOverrides:{...clips[0].fxOverrides}}:{})};
 }
+const splitMidiClip=(c,cuts,newId)=>{const bounds=[0,...cuts,c.bars];return bounds.slice(0,-1).map((from,i)=>{const to=bounds[i+1],a=from*16,b=to*16;const part=JSON.parse(JSON.stringify(c));part.id=i?newId():c.id;part.start=c.start+from;part.bars=to-from;part.notes=(c.notes||[]).flatMap(n=>{const lo=Math.max(a,n.step),hi=Math.min(b,n.step+n.length);return hi>lo?[{...n,step:lo-a,length:hi-lo}]:[]});if(c.acidSweeps)part.acidSweeps=part.acidSweeps.slice(from,to);if(c.volumeAutomation){const v=c.volumeAutomation,lo=v.from??0,hi=v.to??1;part.volumeAutomation={...v,from:lo+(hi-lo)*from/c.bars,to:lo+(hi-lo)*to/c.bars};}return part;});};
+function splitSelectedMidi(all=false){const refs=selectedClipRefs();if(refs.length!==1||refs[0].track.type!=='synth'||refs[0].clip.bars<2)return;const {track,clip}=refs[0];let cuts;if(all)cuts=Array.from({length:clip.bars-1},(_,i)=>i+1);else{const value=prompt('Couper après combien de mesures ? (1 à '+(clip.bars-1)+')','1');if(value===null)return;const cut=Number(value);if(!Number.isInteger(cut)||cut<1||cut>=clip.bars){toast('Mesure de coupe invalide.');return;}cuts=[cut];}const parts=splitMidiClip(clip,cuts,uid);if(playing)stop();track.clips=track.clips.flatMap(c=>c.id===clip.id?parts:[c]);clipSelection=new Set(parts.map(c=>c.id));selection={trackId:track.id,clipId:parts[0].id};markChange();renderAll();toast(parts.length+' blocs MIDI créés.');}
 function mergeSelectedMidi(){
  const refs=selectedClipRefs(),merged=mergeMidiClips(refs);
  if(!merged){toast('Sélectionne 2 à 8 mesures MIDI contiguës sur une seule piste avec les mêmes effets locaux.');return;}
@@ -803,7 +805,7 @@ document.addEventListener('fullscreenchange',syncFullscreenControl);
 document.addEventListener('click',e=>{if(!e.target.closest('.view-wrap'))setViewMenu(false);});
 function setLibraryVisible(open){const menu=$('#libraryMenu');menu.hidden=!open;$('#libraryBtn').setAttribute('aria-expanded',String(open));}
 function setEditorVisible(open){editorVisible=open;$('#editorWorkspace').hidden=!open;$('#toggleEditor').textContent=open?'Masquer l’éditeur':'Afficher l’éditeur';$('#toggleEditor').setAttribute('aria-expanded',String(open));}
-$('#copyClips').insertAdjacentHTML('afterend','<button class="btn small" id="mergeMidi" title="Fusionner des clips MIDI contigus sur la même piste">Fusionner MIDI</button>');$('#mergeMidi').addEventListener('click',mergeSelectedMidi);
+$('#copyClips').insertAdjacentHTML('afterend','<button class="btn small" id="mergeMidi" title="Fusionner des clips MIDI contigus sur la même piste">Fusionner MIDI</button>');$('#mergeMidi').addEventListener('click',mergeSelectedMidi);$('#mergeMidi').insertAdjacentHTML('afterend','<button class="btn small" id="splitMidi">Diviser MIDI</button><button class="btn small" id="splitMidiAll">Diviser par mesure</button>');$('#splitMidi').addEventListener('click',()=>splitSelectedMidi(false));$('#splitMidiAll').addEventListener('click',()=>splitSelectedMidi(true));
 $('#copyClip').addEventListener('click',copySelectedClips);$('#copyClips').addEventListener('click',copySelectedClips);
 $('#pasteClip').addEventListener('click',()=>setPasteMode(!pasteMode));$('#pasteClips').addEventListener('click',()=>setPasteMode(!pasteMode));
 $('#libraryBtn').addEventListener('click',()=>setLibraryVisible($('#libraryMenu').hidden));
