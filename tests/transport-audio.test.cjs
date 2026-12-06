@@ -1,0 +1,16 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const source=fs.readFileSync(require('node:path').join(__dirname,'../app.js'),'utf8');
+const helpers=source.slice(source.indexOf('function planAudioPlayback('),source.indexOf('function scheduleStep('));
+const {planAudioPlayback:plan,planLiveStep:live}=new Function(helpers+'return {planAudioPlayback,planLiveStep}')();
+const clip={start:2,bars:3,audioOffsetSteps:4,audioTrimStartSteps:3,audioTrimSteps:30};
+const approx=(a,b)=>assert.ok(Math.abs(a-b)<1e-8, a+' != '+b);
+test('trimmed audio resumes at the correct offset after seeking',()=>{const p=plan(clip,44,.1,10,true);approx(p.offset,1.1);approx(p.duration,2.2);});
+test('normal playback launches only once and honors offsets',()=>{assert.equal(plan(clip,35,.1,10,true),null);assert.equal(plan(clip,44,.1,10),null);const p=plan(clip,36,.1,10);approx(p.offset,.3);approx(p.duration,3);});
+test('no audio beyond end of trim, source, arrangement or loop',()=>{assert.equal(plan(clip,66,.1,10,true),null);assert.equal(plan(clip,44,.1,1,true),null);assert.equal(plan(clip,44,.1,10,true,44),null);approx(plan(clip,44,.1,10,true,48).duration,.4);approx(plan(clip,44,.1,1.2,true).duration,.1);});
+test('legacy audio clips play and respect their allocated bars',()=>{const c={start:0,bars:1};approx(plan(c,0,.1,10).duration,1.6);approx(plan(c,8,.1,10,true).offset,.8);});
+test('loop wrap and initial seek are explicit restarts',()=>{const pos=n=>32+(n-32)%16;assert.deepEqual(live(32,32,pos,48),{songStep:32,restart:true,endStep:48});assert.equal(live(40,32,pos,48).restart,false);assert.equal(live(48,32,pos,48).restart,true);});
+test('one-shot transport waits for final scheduled step to elapse',()=>{const tickSource=source.slice(source.indexOf('function tick()'),source.indexOf('function stop()'));let stopped=0;const ctx={currentTime:1.9};const tick=new Function('ctx','stop','const playing=true,looping=false,stepCounter=16,project={bars:1};let nextNoteTime=2;'+tickSource+'return tick')(ctx,()=>stopped++);tick();assert.equal(stopped,0);ctx.currentTime=2;tick();assert.equal(stopped,1);});
+test('pause preserves transport position instead of rewinding',()=>{const fn=source.slice(source.indexOf('function pauseTransport()'),source.indexOf('function currentPlayStep()'));const run=new Function('let playing=true,transportStep=0;const currentPlayStep=()=>29,stop=()=>{playing=false;transportStep=0},clampTransportStep=x=>x,renderTransportCursor=()=>{};'+fn+'pauseTransport();return transportStep');assert.equal(run(),29);});
+test('loop export starts at range origin and passes a hard audio boundary',()=>{assert.match(source,/scheduleStep\(ac,network,s,\(s-range.start\)\*stepSec\(\),false,\{restart:s===range.start,endStep:range.end\}\)/);assert.match(source,/range\?\(range.end-range.start\)\/16:exportBarCount/);});
