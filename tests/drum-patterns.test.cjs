@@ -1,0 +1,10 @@
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {choices,pattern,plan}=require('../drum-patterns.js');
+const drum={id:'a',type:'drum'},ref=(start,hits={},track=drum)=>({track,clip:{start,bars:1,hits,kickPitches:[2]}});
+test('all seven genre starters cover eight pads and valid 16-step velocities',()=>{assert.equal(choices.length,7);for(const {id} of choices){const p=pattern(id);assert.equal(Object.keys(p).length,8);for(const row of Object.values(p)){assert.equal(row.length,16);assert.ok(row.every(v=>Number.isFinite(v)&&v>=0&&v<=1));}assert.notDeepEqual(p,pattern(id,true));}});
+test('style-specific rhythms differ and break does not force kicks',()=>{assert.notDeepEqual(pattern('tribe'),pattern('schranz'));assert.equal(pattern('break').kick.filter(Boolean).length,0);assert.equal(pattern('hardcore').kick.filter(Boolean).length,4);});
+test('add mode retains stronger hits and existing kick pitches without mutation',()=>{const r=ref(0,{kick:[0,.95]});const [p]=plan([r],'acid','add',0);assert.equal(p.hits.kick[1],.95);assert.equal(p.hits.kick[0],1);assert.deepEqual(r.clip.hits.kick,[0,.95]);assert.deepEqual(r.clip.kickPitches,[2]);});
+test('replace mode resets native pad hits, not the clip or track',()=>{const r=ref(0,{kick:[0,.95]});const [p]=plan([r],'break','replace',0);assert.equal(p.hits.kick[1],0);assert.equal(p.clip,r.clip);assert.equal(p.track,r.track);});
+test('fill every four contiguous selected bars and restart after gaps',()=>{const rs=[0,1,2,3,7,8,9,10].map(s=>ref(s));assert.deepEqual(plan(rs.reverse(),'jump','add',4).filter(p=>p.fill).map(p=>p.clip.start),[3,10]);});
+test('tracks count phrases independently; MIDI excluded',()=>{const other={id:'b',type:'drum'},midi={id:'c',type:'synth'};assert.deepEqual(plan([ref(1,{},other),ref(0),ref(1),ref(2,{},midi)],'acid','add',2).filter(p=>p.fill).map(p=>p.track.id),['a']);});
+test('unknown settings rejected',()=>{assert.throws(()=>plan([],'fake'));assert.throws(()=>plan([],'acid','bad'));assert.throws(()=>plan([],'acid','add',3));});
