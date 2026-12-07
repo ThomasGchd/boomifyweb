@@ -1,0 +1,11 @@
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {analyze,normalizationGain,encode}=require('../render-tools.js');
+const fake=(...channels)=>({length:channels[0].length,numberOfChannels:channels.length,sampleRate:44100,getChannelData:i=>Float32Array.from(channels[i])});
+const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' != '+b);
+test('stereo sample peak RMS and clipping are exact',()=>{const s=analyze(fake([.5,-1],[0,.5]));near(s.peak,1);near(s.rms,Math.sqrt(1.5/4));near(s.peakDb,0);assert.equal(s.over,1);});
+test('mono duplication and silence',()=>{const s=analyze(fake([0,0]));assert.equal(s.peakDb,-Infinity);assert.equal(normalizationGain(s.peak),1);near(analyze(fake([.25])).rms,.25);});
+test('gain targets -1 dBFS and attenuates clipping',()=>{near(normalizationGain(.4)*.4,10**(-1/20));near(normalizationGain(2)*2,10**(-1/20));near(normalizationGain(.0001),10**(18/20));});
+test('invalid input samples become silence',()=>{const b=fake([NaN,Infinity]);assert.equal(analyze(b).invalid,4);assert.equal(analyze(b).peak,0);assert.equal(new DataView(encode(b)).getInt16(44,true),0);});
+test('16-bit RIFF header and signed endpoints',()=>{const v=new DataView(encode(fake([-1,1],[.5,-.5])));assert.equal(v.byteLength,52);assert.equal(v.getUint32(4,true),44);assert.equal(v.getUint16(34,true),16);assert.equal(v.getUint32(28,true),176400);assert.equal(v.getInt16(44,true),-32768);assert.equal(v.getInt16(48,true),32767);});
+test('24-bit stereo PCM little endian header and samples',()=>{const v=new Uint8Array(encode(fake([-1],[1]),{bits:24}));const d=new DataView(v.buffer);assert.equal(v.length,50);assert.equal(d.getUint16(32,true),6);assert.equal(d.getUint16(34,true),24);assert.equal(d.getUint32(28,true),264600);assert.equal(d.getUint32(40,true),6);assert.deepEqual([...v.slice(44)],[0,0,128,255,255,127]);});
+test('gain changes export only, clips safely, rejects invalid options',()=>{const b=fake([.25]);const v=new DataView(encode(b,{gain:2}));assert.equal(v.getInt16(44,true),16383);near(b.getChannelData(0)[0],.25);assert.throws(()=>encode(b,{bits:32}));assert.throws(()=>encode(b,{gain:Infinity}));});
