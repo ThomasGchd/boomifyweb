@@ -4,6 +4,6 @@
   "version": "0.2.0-dev",
   "description": "DAW web local, sans dépendances d'exécution",
   "scripts": {
-    "test": "node --check app.js && node --check render-tools.js && node --check drum-patterns.js && node --check sidechain.js && node --check clip-operations.js && node --check storage.js && node --check kick-engine.js && node --check guide-data.js && node --check academy.js && node --test tests/*.test.cjs"
+    "test": "node --check app.js && node --check render-tools.js && node --check drum-patterns.js && node --check sidechain.js && node --check lead-engine.js && node --check clip-operations.js && node --check storage.js && node --check kick-engine.js && node --check guide-data.js && node --check academy.js && node --test tests/*.test.cjs"
   }
 }
