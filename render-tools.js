@@ -10,6 +10,35 @@
   const rms=Math.sqrt(sum/(Math.max(1,buffer.length)*2));
   return {peak,rms,peakDb:db(peak),rmsDb:db(rms),over,invalid};
  }
+ // BS.1770-5 Annex 1: stereo K-weighting + 400 ms windows + absolute and relative gating.
+ // Bilinear-transform coefficients at the render sample rate (De Man parametrization).
+ function kCoefficients(rate){
+  if(!(rate>=8000&&Number.isFinite(rate)))throw Error('Fréquence de mesure invalide');
+  const k=Math.tan(Math.PI*1681.974450955532/rate),q=.7071752369554193,v=10**(3.99984385397/20),m=v**.499666774155,d=1+k/q+k*k;
+  const shelf=[(v+m*k/q+k*k)/d,2*(k*k-v)/d,(v-m*k/q+k*k)/d,2*(k*k-1)/d,(1-k/q+k*k)/d];
+  const k2=Math.tan(Math.PI*38.13547087613982/rate),q2=.5003270373253953,d2=1+k2/q2+k2*k2;
+  return [shelf,[1,-2,1,2*(k2*k2-1)/d2,(1-k2/q2+k2*k2)/d2]];
+ }
+ function biquad([b0,b1,b2,a1,a2]){
+  let s1=0,s2=0;
+  return x=>{const y=b0*x+s1;s1=b1*x-a1*y+s2;s2=b2*x-a2*y;return y;};
+ }
+ function integratedLoudness(buffer){
+  const rate=buffer.sampleRate,n=Math.round(rate*.4),hop=Math.round(rate*.1);
+  if(!Number.isFinite(n)||buffer.length<n||n<1||hop<1)return null;
+  const [left,right]=stereo(buffer),[shelf,hp]=kCoefficients(rate),lf=biquad(shelf),lh=biquad(hp),rf=biquad(shelf),rh=biquad(hp);
+  const ring=new Float64Array(n),blocks=[];let sum=0;
+  for(let i=0;i<buffer.length;i++){
+   const l=lh(lf(finite(left[i]))),r=rh(rf(finite(right[i]))),e=l*l+r*r,j=i%n;
+   sum+=e-ring[j];ring[j]=e;
+   if(i+1>=n&&(i+1-n)%hop===0)blocks.push(Math.max(0,sum/n));
+  }
+  const threshold=10**((-70+.691)/10),absolute=blocks.filter(e=>e>threshold);
+  if(!absolute.length)return -Infinity;
+  const mean=v=>v.reduce((sum,e)=>sum+e,0)/v.length;
+  const relative=mean(absolute)/10,accepted=absolute.filter(e=>e>relative);
+  return accepted.length?-.691+10*Math.log10(mean(accepted)):-Infinity;
+ }
  function normalizationGain(peak,target=-1,maxBoost=18){
   if(!(peak>0)||!Number.isFinite(peak))return 1;
   target=Number.isFinite(target)?Math.max(-12,Math.min(-.1,target)):-1;
@@ -29,6 +58,6 @@
   }
   return arr;
  }
- const api=Object.freeze({analyze,normalizationGain,encode,db});
+ const api=Object.freeze({analyze,normalizationGain,encode,db,kCoefficients,integratedLoudness});
  if(typeof module==='object'&&module.exports)module.exports=api;else root.BoomifyRenderTools=api;
 })(typeof window!=='undefined'?window:globalThis);
