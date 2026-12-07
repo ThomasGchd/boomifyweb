@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const source=fs.readFileSync(require('node:path').join(__dirname,'../app.js'),'utf8');
 const code=source.slice(source.indexOf('function makeEnv('),source.indexOf('function playDrum('));
-const {acidSlideFrom,playSynth}=new Function(code+'return {acidSlideFrom,playSynth}')();
+const {acidSlideFrom,playSynth}=new Function('window',code+'return {acidSlideFrom,playSynth}')({BoomifyLeads:require('../lead-engine.js')});
 const a={step:0,length:2,pitch:36},b={step:2,length:2,pitch:48,slide:true};
 test('slide only from a single contiguous predecessor',()=>{
  assert.equal(acidSlideFrom([a,b],b),36);
