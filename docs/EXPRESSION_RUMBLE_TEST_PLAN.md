@@ -1,0 +1,6 @@
+# Recette expression et rumble
+- Pitch : composer une note tenue, sélectionner plusieurs clips MIDI, appliquer -12 à +12 demi-tons. Comparer lecture, boucle et export, y compris au milieu d'une note. Les oscillateurs et leur detune natif sont conservés ; l'automation ne modifie pas les notes écrites. Pour les FX de bruit pur, aucun changement de pitch audible n'est attendu. Les clips audio et drums ne sont pas concernés.
+- Saturation : appliquer une courbe de mix 0–100 %, éventuellement simultanément au volume et aux DJ FX. Tester aussi la montée/descente. Cet étage parallèle n'est pas le potentiomètre Drive natif automatisé ; la courbe de saturation fixe est mélangée au signal sec.
+- Diviser puis fusionner un bloc MIDI avec automation ; les segments doivent conserver la phase de la courbe. Fusion incompatible refusée.
+- Rumble : activer sur un Drum Rack avec un kick, ajuster pré-delay, decay, drive et bande de fréquences. Préécouter avant d'appliquer. Tester un kick synthétique puis un sample, vérifier que les hats ne déclenchent pas le rumble. Comparer lecture/export, mute/solo, sauvegarde et undo. Vérifier la fin de rendu, le niveau des graves et l'absence de surcharge.
+- Aucun nouveau motif, drop ou transition n'est généré. Tests Node avec simulations de graphe audio ; écoute réelle et comportement dans navigateur à valider.
