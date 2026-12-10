@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "name": "Ancienne maquette",
+  "bpm": 150,
+  "bars": 8,
+  "master": 0.72,
+  "tracks": [
+    {
+      "id": "old-drum",
+      "name": "Kick",
+      "type": "drum",
+      "kickStyle": "tribe",
+      "vol": 0.73,
+      "pan": 0,
+      "clips": [
+        {
+          "id": "old-beat",
+          "start": 0,
+          "bars": 1,
+          "hits": {
+            "kick": [
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "old-acid",
+      "name": "Acid",
+      "type": "synth",
+      "inst": "acid",
+      "cutoff": 2300,
+      "drive": 17,
+      "vol": 0.5,
+      "pan": 0,
+      "legato": true,
+      "clips": [
+        {
+          "id": "old-midi",
+          "start": 0,
+          "bars": 2,
+          "notes": [
+            {
+              "pitch": 48,
+              "step": 0,
+              "length": 4,
+              "velocity": 0.8,
+              "accent": true
+            },
+            {
+              "pitch": 51,
+              "step": 4,
+              "length": 3,
+              "velocity": 0.6,
+              "slide": true
+            }
+          ],
+          "acidSweeps": [
+            {
+              "enabled": true,
+              "start": 550,
+              "end": 3000
+            },
+            null
+          ],
+          "fxOverrides": {
+            "delayMix": 20,
+            "cutoff": 900
+          },
+          "volumeAutomation": {
+            "shape": "up",
+            "start": 0.2,
+            "end": 1,
+            "from": 0,
+            "to": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "old-vocal",
+      "type": "audio",
+      "name": "Voix",
+      "vol": 0.6,
+      "pan": 0,
+      "sampleName": "voice.wav",
+      "sampleId": "sample-old",
+      "sampleDataUrl": null,
+      "clips": [
+        {
+          "id": "old-audio",
+          "start": 2,
+          "bars": 2,
+          "audioOffsetSteps": 3,
+          "audioTrimStartSteps": 2,
+          "audioTrimSteps": 7,
+          "audioStretchSteps": 16
+        }
+      ]
+    }
+  ]
+}
