@@ -1,0 +1,5 @@
+# Export WAV piste à piste
+- Dans le mixer, sélectionner une piste puis « WAV piste ». Choisir 16 ou 24 bits via Qualité WAV. Exporter une deuxième piste du même projet et vérifier que les deux WAV ont exactement la même longueur et commencent au temps zéro.
+- Le WAV garde le volume/pan et les effets de piste/clip, les fondus, automations et le sidechain déclenché selon les mutes/solos du projet. Le mute/solo de la piste exportée est ignoré pour pouvoir exporter une piste momentanément muette.
+- Pas de volume master, compresseur, limiteur ou normalisation globale. Les stems ne reproduisent pas à eux seuls le mastering non linéaire du mix. Les sons bruités peuvent varier entre rendus. Un avertissement est affiché si des échantillons atteignent 0 dBFS ; réduire le volume de la piste puis réexporter si nécessaire.
+- Durée commune basée sur le dernier clip utilisé et les queues d'effets de toutes les pistes, avec 2 secondes de marge. Export individuel, pas de ZIP ni export groupé. Vérifier la réimportation dans un DAW externe.
