@@ -57,6 +57,7 @@
     const target = document.querySelector(course.steps[stepIndex].target);
     if (!target) return;
     visible(false);
+    window.BoomifyWorkspace?.reveal(target);
     target.scrollIntoView({behavior:'smooth',block:'center',inline:'nearest'});
     if (flashTimeout) clearTimeout(flashTimeout);
     document.querySelectorAll('.academy-focus').forEach(node => node.classList.remove('academy-focus'));
