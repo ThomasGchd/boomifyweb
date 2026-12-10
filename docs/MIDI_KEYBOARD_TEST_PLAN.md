@@ -1,0 +1,5 @@
+# Clavier USB MIDI
+- Chrome ou Edge, site HTTPS. Brancher un clavier USB MIDI, cliquer Clavier MIDI → Connecter MIDI et autoriser l'accès. Tester branchement/débranchement et choix d'entrée.
+- Sélectionner une piste synthé, jouer un accord et relâcher les touches. Tester notes de vélocités différentes, changement d'instrument et couper les notes. Monitoring direct via moteur natif sans effets de piste, avec durée maximale de 8 s par touche ; les enveloppes propres aux instruments restent actives.
+- Sélectionner un clip MIDI, armer l'enregistrement, démarrer la lecture. Jouer dans le clip sélectionné. Les notes sont quantifiées au 1/16, C1–B5, durée plafonnée au clip. L'enregistrement est ajouté aux notes existantes ; même note au même pas remplacée. Vérifier stop/pause, boucle, annulation et sauvegarde. Aucun nouveau clip n'est créé automatiquement.
+- Pas de sortie MIDI, de contrôle matériel, de MIDI Clock ni de pédale sustain dans cette version. Un clavier uniquement audio ne transmet pas de notes MIDI. Les tests Node couvrent les messages et la quantification ; un vrai périphérique est nécessaire pour valider la latence et le jeu réel.
