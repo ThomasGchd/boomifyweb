@@ -1,0 +1,8 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),e=require('../audio-envelope.js');
+const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,a+' != '+b);
+test('legacy clip bypass does not allocate audio nodes',()=>{const dest={};assert.equal(e.active(),false);assert.equal(e.route({},dest,{},1,0,1,0),dest);});
+test('fade points retain unity plateau and independent dB gain',()=>{const p=e.points({gain:6,fadeIn:200,fadeOut:300},1,0,1);assert.equal(p.length,4);near(p[0].gain,0);near(p[1].time,.2);near(p[1].gain,10**.3);near(p[2].time,.7);near(p[3].gain,0);});
+test('overlapping fades scale proportionately without invalid chronology',()=>{const a=e.envelope({fadeIn:1000,fadeOut:3000},2);near(a.a,.5);near(a.b,1.5);near(e.value(a,.5),1);near(e.value(a,2),0);});
+test('seeking in middle of fade starts at correct gain instead of restarting',()=>{const p=e.points({fadeIn:1000,fadeOut:1000},3,.5,2);near(p[0].gain,.5);near(p[0].time,0);near(p[1].time,.5);near(p.at(-1).gain,.5);});
+test('trim, offset and project clip boundary determine audible duration',()=>{const c={start:3,bars:2,audioOffsetSteps:4,audioTrimStartSteps:3,audioTrimSteps:15};const t=e.timing(c,.1,10,57);near(t.total,1.5);near(t.elapsed,.5);near(e.timing({...c,audioTrimSteps:100},.1,10,52).total,2.8);});
+test('gain node schedules ramps at source start time and connects only to requested destination',()=>{const events=[],dest={},node={gain:{value:0,setValueAtTime(v,t){events.push([v,t]);},linearRampToValueAtTime(v,t){events.push([v,t]);}},connect(d){assert.equal(d,dest);}};assert.equal(e.route({createGain:()=>node},dest,{fadeIn:100},1,0,1,2),node);near(events[0][1],2);near(events[1][1],2.1);near(events[1][0],1);});
