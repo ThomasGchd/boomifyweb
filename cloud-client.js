@@ -7,7 +7,21 @@
   const raw=JSON.stringify(p);
   if(new TextEncoder().encode(raw).length>LIMIT)throw Error('JSON trop volumineux (10 Mio maximum). Conserve le fichier local.');
   // Reject remote sample sources: the cloud never needs to retrieve external audio.
-  function visit(o){if(!o||typeof o!=='object')return;for(const [k,v] of Object.entries(o)){if(['sampleDataUrl','dataUrl'].includes(k)&&v!=null&&v!==''&&(typeof v!=='string'||!/^data:audio\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=\r\n]+$/i.test(v)&&!/^data:application\/octet-stream;base64,[A-Za-z0-9+/=\r\n]+$/i.test(v)))throw Error('Sample non intégré ou format de données non reconnu');if(v&&typeof v==='object')visit(v);}}
+  function visit(o,depth=0){
+   if(!o||typeof o!=='object')return;
+   if(depth>40)throw Error('Structure JSON trop profonde');
+   for(const [k,v] of Object.entries(o)){
+    if(['__proto__','constructor','prototype'].includes(k))throw Error('Clé de projet non autorisée');
+    if(['sampleDataUrl','dataUrl'].includes(k)&&v!=null&&v!==''){
+     if(typeof v!=='string'||(!/^data:audio\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=\r\n]+$/i.test(v)&&!/^data:application\/octet-stream;base64,[A-Za-z0-9+/=\r\n]+$/i.test(v)))throw Error('Sample non intégré ou format de données non reconnu');
+    }else if(typeof v==='string'&&!['name','sampleName'].includes(k)&&/[<>"'&`]/.test(v))throw Error('Valeur de projet non autorisée');
+    if(v&&typeof v==='object')visit(v,depth+1);
+   }
+  }
+  for(const t of p.tracks){
+   if(!['synth','audio','drum'].includes(t.type))throw Error('Type de piste invalide');
+   for(const item of [t,...t.clips])if(!item||typeof item!=='object'||(item.id!==undefined&&(typeof item.id!=='string'||!/^[a-zA-Z0-9_-]+$/.test(item.id))))throw Error('Identifiant de piste ou clip invalide');
+  }
   visit(p);return raw;
  }
  function create({url,key,fetcher=fetch,now=()=>Date.now()}){

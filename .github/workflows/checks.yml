@@ -16,3 +16,27 @@ jobs:
           node-version: '22'
       - name: Test de syntaxe et clips
         run: npm test
+  cloud-permissions:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local-ci-only
+          POSTGRES_DB: boomify_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d boomify_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: local-ci-only
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify database permissions and conflict handling
+        run: |
+          psql -h localhost -U postgres -d boomify_test -v ON_ERROR_STOP=1 -f tests/cloud-auth-bootstrap.sql
+          psql -h localhost -U postgres -d boomify_test -v ON_ERROR_STOP=1 -f supabase/boomify-cloud.sql
+          psql -h localhost -U postgres -d boomify_test -v ON_ERROR_STOP=1 -f tests/cloud-auth-verify.sql
