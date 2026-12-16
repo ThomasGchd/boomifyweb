@@ -1373,6 +1373,7 @@ $('#fxStrip').addEventListener('pointerdown',e=>{const p=e.target.closest('[data
 $('#fxStrip').addEventListener('pointermove',e=>{if(!mixDrag||mixDrag.id!==e.pointerId||mixDrag.track!==selectedTrack())return;const svg=$('#peqGraph');if(!svg)return;const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse()),t=mixDrag.track,m=window.BoomifyChannelStrip,eq=m.eqSettings(t.parametricEQ);eq.enabled=true;eq.bands[mixBand].frequency=Math.round(20*1000**Math.max(0,Math.min(1,(pt.x-34)/530)));eq.bands[mixBand].gain=Math.round(Math.max(-18,Math.min(18,(110-pt.y)/4))*10)/10;t.parametricEQ=eq;$('#peqEnabled').checked=true;$('#peqFrequency').value=eq.bands[mixBand].frequency;$('#peqGain').value=eq.bands[mixBand].gain;const node=liveNetwork?.nodes.get(t.id);if(node?.channelStrip)m.sync(node.channelStrip,t);drawChannelEQ(t);});
 for(const type of ['pointerup','pointercancel','lostpointercapture'])$('#fxStrip').addEventListener(type,e=>{if(mixDrag?.id===e.pointerId){const t=mixDrag.track;mixDrag=null;if(project.tracks.includes(t))markChange('channel-drag-'+t.id);}});
 window.addEventListener('keydown',e=>{
+ if($('#midiImportDialog')?.open)return;
  if(e.key==='Escape'){closeToolbarMenus();setLibraryVisible(false);setViewMenu(false);if(pasteMode)setPasteMode(false);return;}
  const tag=e.target.tagName.toLowerCase(),inField=['input','textarea','select'].includes(tag),ctrl=e.ctrlKey||e.metaKey;
  if(ctrl&&e.key.toLowerCase()==='s'){e.preventDefault();$('#saveBtn').click();return;}
@@ -1436,7 +1437,7 @@ for(const kind of ['pointerup','pointercancel','dragend'])document.addEventListe
 window.addEventListener('blur',()=>{collabPointer=false;});
 function collaborationCanApply(){
  const focus=document.activeElement,typing=focus?.matches?.('input:not([type=button]):not([type=checkbox]):not([type=range]),textarea,select,[contenteditable=true]')&&!focus.closest('#collaborationPane,#cloudDialog');
- return !playing&&!exportBusy&&!collabPointer&&!typing&&performance.now()-collabLastInteraction>400&&$('#loader').style.display!=='flex';
+ return !playing&&!exportBusy&&!$('#midiImportDialog')?.open&&!collabPointer&&!typing&&performance.now()-collabLastInteraction>400&&$('#loader').style.display!=='flex';
 }
 async function applyCollaborativeDocument(documentData,expected,explicit=false){
  const core=window.BoomifyCollaborationCore,cloud=window.BoomifyCloud;

@@ -20,7 +20,8 @@ test('Acid settings clamp and reject invalid imported values', () => {
 });
 test('sequencer and preview both forward track settings', () => {
   assert.match(source,/playSynth\(pitch\?\.context\|\|ac,dest,time,n\.pitch,dur,t\.inst,n\.velocity\|\|\.8,acidClipSettings\(t,c,step\),/);
-  assert.match(source,/\.85,selectedTrack\(\)\|\|\{\}\)/);
+  assert.match(source,/async function preview\(pitch,velocity=\.85\)/);
+  assert.match(source,/velocity,selectedTrack\(\)\|\|\{\}\)/);
   assert.match(source,/filter\.Q\.value=acid\?acidParam\(acidSettings\.acidResonance,12,0,20\)/);
   assert.match(source,/exponentialRampToValueAtTime\(Math\.min\(8000,acidParam\(acidSettings\.acidPeak,2800,550,8000\)/);
 });
