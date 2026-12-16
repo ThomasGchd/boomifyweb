@@ -1486,7 +1486,7 @@ const labDialog=$('#sampleLabDialog'),labCore=window.BoomifySampleLab;
 function labStatus(s){$('#labStatus').textContent=s;}
 function stopLabPreview(){const old=labPreview;labPreview=null;if(old){try{old.source?.stop();}catch(_){}try{old.context.close().catch(()=>{});}catch(_){}}}
 function labSourceStillCurrent(s){return lab===s&&project===s.owner&&trackById(s.track.id)===s.track&&(s.kind!=='pad'||drumPadSettings(s.track,s.pad).sample===s.originalSample)&&(s.kind!=='audio'||s.track.buffer===s.originalBuffer);}
-function labRead(){const n=id=>Number($('#'+id).value);return {start:n('labStart'),end:n('labEnd'),pitch:n('labPitch'),gain:n('labGain'),drive:n('labDrive'),fadeIn:n('labFadeIn'),fadeOut:n('labFadeOut'),reverse:$('#labReverse').checked,normalize:$('#labNormalize').checked};}
+function labRead(){const n=id=>$('#'+id).value===''?NaN:Number($('#'+id).value);return {start:n('labStart'),end:n('labEnd'),pitch:n('labPitch'),gain:n('labGain'),drive:n('labDrive'),fadeIn:n('labFadeIn'),fadeOut:n('labFadeOut'),reverse:$('#labReverse').checked,normalize:$('#labNormalize').checked};}
 function labWave(id,source,selection=null){
  const svg=$('#'+id),w=labCore.waveform(source),path=w.map((p,i)=>'M'+(i*2)+' '+(60-p.max*54)+'V'+(60-p.min*54)).join('');
  let overlay='';if(selection){const a=Math.max(0,Math.min(640,640*selection.start/source.duration)),b=Math.max(a,Math.min(640,640*selection.end/source.duration));overlay='<rect x="0" y="0" width="'+a+'" height="120" fill="#060a13" opacity=".65"/><rect x="'+b+'" y="0" width="'+(640-b)+'" height="120" fill="#060a13" opacity=".65"/><path d="M'+a+' 0V120M'+b+' 0V120" stroke="#dac6ff" stroke-width="2"/>';}
@@ -1510,7 +1510,7 @@ function labRefresh(){
   $('#labPreview').disabled=$('#labExport').disabled=false;
   const tooLarge=lab.kind==='pad'&&(r.duration>5||labCore.wavBytes(r)>2*1024*1024);
   $('#labApply').disabled=tooLarge;
-  labStatus(tooLarge?'Le pad accepte 5 s et 2 Mio maximum. Raccourcis le résultat ou exporte le WAV.':r.clipped?'Réduis le gain ou active la normalisation pour éviter l’écrêtage.':'Aperçu prêt. Le son original reste inchangé.');
+  labStatus(tooLarge?'Le pad accepte 5 s et 2 Mio maximum. Raccourcis le résultat ou exporte le WAV.':r.clipped?'Réduis le gain ou active la normalisation pour éviter l’écrêtage.':labCore.wavBytes(r)*4/3>10*1024*1024?'Aperçu prêt. Ce résultat dépasse à lui seul la limite du cloud ; exporte ou garde-le en local.':'Aperçu prêt. Le son original reste inchangé.');
  }catch(e){$('#labResultWave').replaceChildren();$('#labResultInfo').textContent='';labStatus(e.message);}
 }
 async function renderLabNative(s){
@@ -1564,8 +1564,15 @@ async function applyLab(){
   if(s.kind!=='pad'&&project.tracks.length>=70)throw Error('Limite de 70 pistes');
   const bars=Math.max(1,Math.ceil(r.duration/barSec()));if(s.kind!=='pad'&&s.startBar+bars>256)throw Error('Le résultat dépasse 256 mesures');
   const dataUrl=await audioBlobToDataUrl(file),buffer=await decodeAudio(await file.arrayBuffer());let sampleId=null;
+  if(window.BoomifyCollaboration?.active()){
+   const candidate=JSON.parse(JSON.stringify(serialize(true)));
+   if(s.kind==='pad'){const t=candidate.tracks.find(t=>t.id===s.track.id);editDrumPad(t,s.pad,{sample:{name:file.name,dataUrl}});}
+   else candidate.tracks.push({id:'lab-preview',type:'audio',sampleName:file.name,sampleDataUrl:dataUrl,clips:[]});
+   window.BoomifyCloud.validate(candidate);
+  }
   if(s.kind!=='pad'){sampleId=uid();await window.BoomifyStorage.saveSample(sampleId,file);}
   if(!labSourceStillCurrent(s))throw Error('La source a changé : opération annulée');
+  if(s.kind!=='pad'&&project.tracks.length>=70)throw Error('Limite de 70 pistes');
   if(playing)stop();
   if(s.kind==='pad'){
    const sample={name:file.name,dataUrl};drumSampleBuffers.set(sample,buffer);editDrumPad(s.track,s.pad,{sample});

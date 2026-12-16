@@ -42,4 +42,4 @@
  }
  function wavBytes(result){return 44+result.length*4;}
  const api={MAX_SECONDS,settings,process,waveform,wavBytes};if(typeof module==='object'&&module.exports)module.exports=api;else root.BoomifySampleLab=api;
-})(typeof window==='undefined'?window:globalThis);
+})(typeof window==='undefined'?globalThis:window);
