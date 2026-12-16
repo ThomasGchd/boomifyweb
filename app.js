@@ -28,7 +28,7 @@ function demo(){const drums=makeTrack('drum','DRUM RACK');drums.kickStyle='punch
  for(let i=0;i<8;i++){let c=addClip(drums,i);[0,4,8,12].forEach(x=>c.hits.kick[x]=1);[4,12].forEach(x=>c.hits.clap[x]=.8);[2,6,10,14].forEach(x=>c.hits.hat[x]=.7);if(i%2===1)c.hits.open[15]=.65;const b=addClip(bass,i);b.notes=[{pitch:36,step:0,length:3,velocity:.9},{pitch:36,step:4,length:3,velocity:.85},{pitch:39,step:8,length:3,velocity:.85},{pitch:34,step:12,length:3,velocity:.82}];if(i>=4){const l=addClip(lead,i);const keys=[60,63,67,70];l.notes=[{pitch:keys[(i-4)%4],step:0,length:4,velocity:.73},{pitch:keys[(i-3)%4],step:8,length:3,velocity:.7}];}if(i%2===0){const p=addClip(pad,i);p.notes=[{pitch:48+(i%4?3:0),step:0,length:16,velocity:.6},{pitch:55+(i%4?3:0),step:0,length:16,velocity:.45}];}}
  selection.trackId=drums.id;selection.clipId=drums.clips[0].id;projectModified=false;}
 function freshDrumTrack(name='DRUM RACK'){const track=makeTrack('drum',name);track.kickStyle='punch';return track;}
-function emptyProject(){stop();loopRange=null;loopAnchor=null;clipSelection.clear();clipClipboard=null;pasteMode=false;project={name:'Nouveau morceau',bpm:150,bars:8,master:.78,tracks:[freshDrumTrack('DRUM RACK'),makeTrack('synth','SYNTHÉ','lead'),makeTrack('audio','AUDIO')]};selection={trackId:project.tracks[0].id,clipId:null};syncHeader();renderAll();markChange();toast('Projet vide créé.');}
+function emptyProject(){if(window.BoomifyCollaboration?.active()){toast('Quitte la collaboration avant de créer un projet.');return;}stop();loopRange=null;loopAnchor=null;clipSelection.clear();clipClipboard=null;pasteMode=false;project={name:'Nouveau morceau',bpm:150,bars:8,master:.78,tracks:[freshDrumTrack('DRUM RACK'),makeTrack('synth','SYNTHÉ','lead'),makeTrack('audio','AUDIO')]};selection={trackId:project.tracks[0].id,clipId:null};syncHeader();renderAll();markChange();toast('Projet vide créé.');}
 function syncHeader(){ $('#projectName').value=project.name;$('#bpm').value=project.bpm;$('#bars').value=project.bars;$('#masterVol').value=Math.round(project.master*100);}
 // Undo/redo history: keep AudioBuffer references, copy mutable clip contents.
 const HISTORY_LIMIT=60;
@@ -954,7 +954,7 @@ function playDrumPad(ac,dest,network,when,kind,velocity,t,pitchOffset=0){
  if(['ride','metal','snare','tom'].includes(kind)){playExtraDrum(ac,target,network,when,kind,vel,ratio);return;}
  playDrum(ac,target,network,when,kind,vel,t.kickStyle,ratio,t.kickStyle==='hardstyle'?t.kickDesigner:t.kickProfileDesigners?.[t.kickStyle]);
 }
-async function restoreDrumSamples(tracks){const missing=[];for(const t of tracks){if(t.type!=='drum')continue;for(const kind of DRUMS){const sample=drumPadSettings(t,kind).sample;if(!sample||drumSampleBuffers.has(sample))continue;try{if(typeof sample.dataUrl!=='string'||!sample.dataUrl.startsWith('data:')||sample.dataUrl.length>3000000)throw Error('Sample invalide');const res=await fetch(sample.dataUrl),buffer=await decodeAudio(await res.arrayBuffer());if(buffer.duration>5)throw Error('Sample trop long');drumSampleBuffers.set(sample,buffer);}catch(e){console.error(e);missing.push(t.name+' / '+DRUM_LABEL[kind]);}}}if(missing.length)showStorageWarning('Samples de batterie non restaurés : '+missing.join(', ')+'. Les sons natifs sont utilisés à la place.');}
+async function restoreDrumSamples(tracks){const missing=[];for(const t of tracks){if(t.type!=='drum')continue;for(const kind of DRUMS){const sample=drumPadSettings(t,kind).sample;if(!sample||drumSampleBuffers.has(sample))continue;try{if(typeof sample.dataUrl!=='string'||!sample.dataUrl.startsWith('data:')||sample.dataUrl.length>3000000)throw Error('Sample invalide');const res=await fetch(sample.dataUrl),buffer=await decodeAudio(await res.arrayBuffer());if(buffer.duration>5)throw Error('Sample trop long');drumSampleBuffers.set(sample,buffer);}catch(e){console.error(e);missing.push(t.name+' / '+DRUM_LABEL[kind]);}}}if(missing.length)showStorageWarning('Samples de batterie non restaurés : '+missing.join(', ')+'. Les sons natifs sont utilisés à la place.');return missing;}
 async function importDrumSample(file,trackId,kind){if(!file)return;if(file.size>2*1024*1024){toast('Sample de batterie : maximum 2 Mo.');return;}try{const buffer=await decodeAudio(await file.arrayBuffer());if(buffer.duration>5)throw Error('Choisis un son de 5 secondes maximum.');const dataUrl=await audioBlobToDataUrl(file),t=trackById(trackId);if(!t||t.type!=='drum'||!DRUMS.includes(kind))return;const sample={name:file.name,dataUrl};drumSampleBuffers.set(sample,buffer);editDrumPad(t,kind,{sample});markChange();renderAll();toast('Sample chargé : '+file.name);}catch(e){toast('Import impossible : '+e.message);}}
 async function previewDrumPad(t,kind){try{const Audio=window.AudioContext||window.webkitAudioContext,ac=new Audio();await ac.resume();const g=ac.createGain();g.gain.value=.5;g.connect(ac.destination);playDrumPad(ac,g,{noise:null},ac.currentTime+.02,kind,.85,t);setTimeout(()=>ac.close().catch(()=>{}),10500);}catch(e){toast('Préécoute impossible : '+e.message);}}
 function playDrum(ac,dest,network,when,kind,vel,kickStyle='classic',ratio=1,designer={}){if(kind==='kick'){window.BoomifyKicks.play(ac,dest,network,when,vel,kickStyle,makeNoise,ratio,designer);return;}
@@ -1086,7 +1086,7 @@ async function saveStem(){
 function reportRender(stats,gain=1){const fmt=v=>Number.isFinite(v)?v.toFixed(1):'−∞';const status=$('#exportReport');if(status)status.textContent='Rendu : pic '+fmt(stats.peakDb)+' dBFS · RMS '+fmt(stats.rmsDb)+' dBFS · LUFS-I '+(stats.lufs===null?'durée < 400 ms':fmt(stats.lufs))+' · '+stats.over+' échantillons ≥ 0 dBFS'+(stats.invalid?' · '+stats.invalid+' non finis':'')+' · gain fichier '+fmt(window.BoomifyRenderTools.db(gain))+' dB · pic fichier estimé '+fmt(window.BoomifyRenderTools.db(stats.peak*gain))+' dBFS';}
 async function saveWav(range=null,analyzeOnly=false){if(exportBusy)return;if(playing)stop();const Audio=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!Audio){toast('Export audio non pris en charge dans ce navigateur.');return;}exportBusy=true;const bits=Number($('#exportBits')?.value)||16,normalize=$('#exportNormalize')?.checked===true;$('#loaderText').textContent=analyzeOnly?'Analyse du rendu hors ligne...':'Rendu WAV hors ligne...';$('#loader').style.display='flex';await new Promise(r=>setTimeout(r,75));try{const rate=44100,exportBars=range?(range.end-range.start)/16:exportBarCount(project),duration=exportBars*barSec()+pluginTailSeconds(project)+drumSampleTailSeconds(project),samples=Math.ceil(duration*rate);if(samples>rate*600){throw Error('Projet trop long pour cette version.');}const ac=new Audio(2,samples,rate);const network=createNetwork(ac);if(range){for(let s=range.start;s<range.end;s++)scheduleStep(ac,network,s,(s-range.start)*stepSec(),false,{restart:s===range.start,endStep:range.end});}else{for(let s=0;s<exportBars*16;s++)scheduleStep(ac,network,s,s*stepSec(),false);}const rendered=await ac.startRendering();$('#loaderText').textContent='Mesure du niveau et de la loudness...';await new Promise(r=>setTimeout(r,25));const stats=window.BoomifyRenderTools.analyze(rendered);stats.lufs=window.BoomifyRenderTools.integratedLoudness(rendered);const gain=normalize?window.BoomifyRenderTools.normalizationGain(stats.peak):1;reportRender(stats,gain);if(analyzeOnly){toast('Analyse du rendu terminée.');return;}$('#loaderText').textContent='Encodage du fichier...';await new Promise(r=>setTimeout(r,50));download(slug(project.name)+(range?'-boucle-'+(range.start/16+1)+'-'+(range.end/16):'')+'.wav',audioBufferToWav(rendered,{bits,gain}),'audio/wav');toast('Export WAV '+bits+' bits terminé ('+duration.toFixed(1)+' s).');}catch(e){console.error(e);toast('Erreur export WAV : '+e.message);}finally{exportBusy=false;$('#loader').style.display='none';}}
 function audioBufferToWav(b,options={}){return new Blob([window.BoomifyRenderTools.encode(b,options)],{type:'audio/wav'});}
-async function openProject(file){if(!file)return;stop();loopRange=null;loopAnchor=null;$('#loaderText').textContent='Ouverture du projet...';$('#loader').style.display='flex';try{let p=JSON.parse(await file.text());if(!p||p.version!==1||!Array.isArray(p.tracks))throw Error('Format de projet non reconnu');if(p.tracks.length>70)throw Error('Trop de pistes');project={name:p.name||'Projet importé',bpm:Math.max(50,Math.min(240,+p.bpm||150)),bars:Math.max(1,Math.min(256,Math.round(+p.bars||8))),master:Math.max(0,Math.min(1,Number(p.master??.78))),mastering:masterSettings(p),tracks:p.tracks.map(t=>({...makeTrack(t.type||'synth',t.name,t.inst),...t,buffer:null,waveform:null,clips:Array.isArray(t.clips)?t.clips:[]}))};for(let t of project.tracks){if(t.type==='audio'&&t.sampleDataUrl){try{let res=await fetch(t.sampleDataUrl);const audioData=await res.blob();t.buffer=await decodeAudio(await audioData.arrayBuffer());t.waveform=waveformPath(t.buffer);
+async function openProject(file){if(!file)return;if(window.BoomifyCollaboration?.active()){toast('Quitte la collaboration avant de changer de projet.');return false;}stop();loopRange=null;loopAnchor=null;$('#loaderText').textContent='Ouverture du projet...';$('#loader').style.display='flex';try{let p=JSON.parse(await file.text());if(!p||p.version!==1||!Array.isArray(p.tracks))throw Error('Format de projet non reconnu');if(p.tracks.length>70)throw Error('Trop de pistes');project={name:p.name||'Projet importé',bpm:Math.max(50,Math.min(240,+p.bpm||150)),bars:Math.max(1,Math.min(256,Math.round(+p.bars||8))),master:Math.max(0,Math.min(1,Number(p.master??.78))),mastering:masterSettings(p),tracks:p.tracks.map(t=>({...makeTrack(t.type||'synth',t.name,t.inst),...t,buffer:null,waveform:null,clips:Array.isArray(t.clips)?t.clips:[]}))};for(let t of project.tracks){if(t.type==='audio'&&t.sampleDataUrl){try{let res=await fetch(t.sampleDataUrl);const audioData=await res.blob();t.buffer=await decodeAudio(await audioData.arrayBuffer());t.waveform=waveformPath(t.buffer);
  t.sampleId=uid();try{await window.BoomifyStorage.saveSample(t.sampleId,audioData);}catch(error){console.error(error);t.sampleId=null;showStorageWarning('Impossible de conserver les samples importés pour la restauration automatique. Exporte le projet manuellement.');}}catch(e){console.error(e);toast('Un sample du projet n’a pas pu être restauré.');}}}await restoreDrumSamples(project.tracks);selection={trackId:project.tracks[0]?.id||null,clipId:project.tracks[0]?.clips[0]?.id||null};clipSelection.clear();clipClipboard=null;pasteMode=false;syncHeader();renderAll();markChange();clearMissingSampleWarning();toast('Projet ouvert : '+project.name);return true;}catch(e){console.error(e);toast('Impossible de charger le projet : '+e.message);return false;}finally{$('#loader').style.display='none';$('#projectFile').value='';}}
 function audioBlobToDataUrl(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error||new Error('Impossible de lire le sample'));reader.readAsDataURL(blob);});}
 async function autosaveRestore(){
@@ -1151,13 +1151,13 @@ $('#fullscreenBtn').addEventListener('click',toggleFullscreen);
 document.addEventListener('fullscreenchange',syncFullscreenControl);
 document.addEventListener('click',e=>{if(!e.target.closest('.view-wrap'))setViewMenu(false);});
 function setLibraryVisible(open){const menu=$('#libraryMenu');menu.hidden=!open;$('#libraryBtn').setAttribute('aria-expanded',String(open));}
-const workspaceTabs=['notes','sound','effects','automation','mix','master'];
+const workspaceTabs=['notes','sound','effects','automation','mix','master','collaboration'];
 const workspaceDetails=new Set();
 function workspaceDetail(key,label,html){return '<details class="workspace-detail" data-workspace-detail="'+key+'" '+(workspaceDetails.has(key)?'open':'')+'><summary>'+label+'</summary><div class="workspace-detail-body">'+html+'</div></details>';}
 function syncWorkspaceTabs(){
  const tab=workspaceTabs.includes(viewPrefs.workspaceTab)?viewPrefs.workspaceTab:'notes';
  const editor=$('#editor'),fx=$('#fxStrip'),master=$('#masteringPanel');
- editor.hidden=tab!=='notes';fx.hidden=tab==='notes'||tab==='master';if(master){master.hidden=tab!=='master';if(tab==='master')master.open=true;}
+ editor.hidden=tab!=='notes';fx.hidden=tab==='notes'||tab==='master'||tab==='collaboration';const collab=$('#collaborationPane');if(collab)collab.hidden=tab!=='collaboration';if(master){master.hidden=tab!=='master';if(tab==='master')master.open=true;}
  document.querySelectorAll('[data-workspace-pane]').forEach(p=>p.hidden=p.dataset.workspacePane!==tab);
  document.querySelectorAll('[data-workspace-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.workspaceTab===tab)));
 }
@@ -1380,13 +1380,55 @@ window.addEventListener('keydown',e=>{
  if(e.code==='Space'){e.preventDefault();playing?pauseTransport():start();}
  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();deleteSelected();}
 });
-window.addEventListener('beforeunload',e=>{if(projectModified&&project.tracks.some(t=>t.type==='audio'&&t.buffer)){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(window.BoomifyCollaboration?.pending()||projectModified&&project.tracks.some(t=>t.type==='audio'&&t.buffer)){e.preventDefault();e.returnValue='';}});
 async function boot(){
  $('#statusText').textContent='Chargement du projet et des samples locaux…';
  let restored=false;try{restored=await autosaveRestore();}catch(error){console.error(error);showStorageWarning('Restauration automatique impossible. Exporte tes projets en JSON pour les conserver.');}
  if(!restored)demo();syncHeader();renderAll();applyViewPrefs();syncFullscreenControl();historyPresent=historySnapshot();historyControls();
  $('#statusText').textContent=restored?'Projet local restauré.':'Démo préchargée. Clique sur ▶ LIRE pour entendre le projet.';
 }
-window.BoomifyCloudLocal=Object.freeze({snapshot(){return JSON.parse(JSON.stringify(serialize(true)));},async open(p){return openProject({text:async()=>JSON.stringify(p)});},download(p){download(slug(p.name)+'.boomify.json',JSON.stringify(p,null,2),'application/json');},name(){return project.name;}});
+// Collaboration applies only complete, validated remote snapshots, preserving local audio references.
+let collabPointer=false,collabLastInteraction=0;
+for(const kind of ['pointerdown','keydown','input','dragstart'])document.addEventListener(kind,()=>{collabLastInteraction=performance.now();if(kind==='pointerdown'||kind==='dragstart')collabPointer=true;},true);
+for(const kind of ['pointerup','pointercancel','dragend'])document.addEventListener(kind,()=>{collabPointer=false;collabLastInteraction=performance.now();},true);
+window.addEventListener('blur',()=>{collabPointer=false;});
+function collaborationCanApply(){
+ const focus=document.activeElement,typing=focus?.matches?.('input:not([type=button]):not([type=checkbox]):not([type=range]),textarea,select,[contenteditable=true]')&&!focus.closest('#collaborationPane,#cloudDialog');
+ return !playing&&!exportBusy&&!collabPointer&&!typing&&performance.now()-collabLastInteraction>400&&$('#loader').style.display!=='flex';
+}
+async function applyCollaborativeDocument(documentData,expected,explicit=false){
+ const core=window.BoomifyCollaborationCore,cloud=window.BoomifyCloud;
+ cloud.validate(documentData);core.validate(documentData);
+ const unchanged=()=>core.equal(core.normalize(serialize(true)),expected);
+ if(!unchanged()||(!explicit&&!collaborationCanApply()))return false;
+ if(explicit&&playing){stop();if(!unchanged())return false;}
+ if(exportBusy)return false;
+ const previous=project;
+ const next={name:documentData.name||'Projet partagé',bpm:documentData.bpm,bars:documentData.bars,master:documentData.master,mastering:masterSettings(documentData),tracks:[]};
+ for(const raw of documentData.tracks){
+  const old=previous.tracks.find(t=>t.id===raw.id&&t.type===raw.type),t={...makeTrack(raw.type,raw.name,raw.inst),...raw,buffer:null,waveform:null,clips:JSON.parse(JSON.stringify(raw.clips))};
+  // Keep the existing buffer and local IndexedDB reference whenever the audio is unchanged.
+  if(t.type==='audio'&&t.sampleDataUrl){
+   if(old?.buffer&&old.sampleDataUrl===t.sampleDataUrl){t.buffer=old.buffer;t.waveform=old.waveform;t.sampleId=old.sampleId;}
+   else{const response=await fetch(t.sampleDataUrl),blob=await response.blob();t.buffer=await decodeAudio(await blob.arrayBuffer());t.waveform=waveformPath(t.buffer);t.sampleId=uid();try{await window.BoomifyStorage.saveSample(t.sampleId,blob);}catch(e){throw Error('Échec de la sauvegarde locale du sample : '+e.message);}}
+  }
+  if(t.type==='drum'&&old?.drumPads&&t.drumPads){for(const key of DRUMS){const prior=old.drumPads[key]?.sample,current=t.drumPads[key]?.sample;if(prior&&current&&core.equal(prior,current))t.drumPads[key]={...t.drumPads[key],sample:prior};}}
+  next.tracks.push(t);
+ }
+ const missing=await restoreDrumSamples(next.tracks);if(missing.length)throw Error('Samples de batterie non restaurés : '+missing.join(', '));
+ // Decode may take time: do not overwrite intervening local edits or interrupt playback.
+ if(project!==previous||!unchanged()||(!explicit&&!collaborationCanApply())||exportBusy||playing)return false;
+ const oldSelection={...selection};
+ project=next;
+ selection={trackId:next.tracks.some(t=>t.id===oldSelection.trackId)?oldSelection.trackId:next.tracks[0]?.id||null,clipId:oldSelection.clipId};
+ if(!selectedClip())selection.clipId=null;
+ clipSelection=new Set([...clipSelection].filter(id=>next.tracks.some(t=>t.clips.some(c=>c.id===id))));
+ if(loopRange&&loopRange.end>project.bars*16){loopRange=null;loopAnchor=null;}
+ transportStep=clampTransportStep(transportStep);
+ undoStack=[];redoStack=[];lastHistoryKey=null;historyPresent=historySnapshot();
+ syncHeader();renderAll();historyControls();renderTransportCursor();persistProject();
+ return true;
+}
+window.BoomifyCloudLocal=Object.freeze({canApply:collaborationCanApply,apply:applyCollaborativeDocument,showCollaboration(){setWorkspaceTab('collaboration');},snapshot(){return JSON.parse(JSON.stringify(serialize(true)));},async open(p){return openProject({text:async()=>JSON.stringify(p)});},download(p){download(slug(p.name)+'.boomify.json',JSON.stringify(p,null,2),'application/json');},name(){return project.name;}});
 boot().then(()=>window.dispatchEvent(new Event('boomify-local-ready')));
 })();

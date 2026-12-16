@@ -41,7 +41,7 @@
    return refreshing;
   }
   async function rpc(name,args={}){return request('/rest/v1/rpc/boomify_'+name,args,await token());}
-  return {login,user:()=>session?.user||null,logout:async()=>{const old=session;session=null;if(old)try{await request('/auth/v1/logout',{},old.access_token);}catch(_){}},list:()=>rpc('list'),open:id=>rpc('open',{p_id:id}),save:(p,id=null,revision=null,name=p.name)=>{validate(p);return rpc('save',{p_id:id,p_revision:revision,p_name:name,p_document:p});},rename:(id,revision,name)=>rpc('rename',{p_id:id,p_revision:revision,p_name:name}),remove:(id,revision)=>rpc('delete',{p_id:id,p_revision:revision}),share:(id,email,role)=>rpc('share',{p_id:id,p_email:email,p_role:role}),members:id=>rpc('members',{p_id:id})};
+  return {login,user:()=>session?.user||null,logout:async()=>{const old=session;session=null;if(old)try{await request('/auth/v1/logout',{},old.access_token);}catch(_){}},list:()=>rpc('list'),open:id=>rpc('open',{p_id:id}),save:(p,id=null,revision=null,name=p.name)=>{validate(p);return rpc('save',{p_id:id,p_revision:revision,p_name:name,p_document:p});},rename:(id,revision,name)=>rpc('rename',{p_id:id,p_revision:revision,p_name:name}),remove:(id,revision)=>rpc('delete',{p_id:id,p_revision:revision}),share:(id,email,role)=>rpc('share',{p_id:id,p_email:email,p_role:role}),members:id=>rpc('members',{p_id:id}),collabTick:(id,clientId)=>rpc('collab_tick',{p_id:id,p_client:clientId}),collabLeave:(id,clientId)=>rpc('collab_leave',{p_id:id,p_client:clientId})};
  }
  const api={create,validate,LIMIT};if(typeof module==='object'&&module.exports)module.exports=api;else root.BoomifyCloud=api;
 })(typeof window==='undefined'?globalThis:window);
