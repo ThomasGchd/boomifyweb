@@ -6,11 +6,12 @@
  function report(kind,s,error=''){
   const messages={idle:'Mode solo',connected:'Synchronisé · V'+(s?.revision||''),pending:'Modifications en attente',waiting:'En attente de pause / fin d’édition',offline:'Synchronisation interrompue : '+error,conflict:'Conflit — synchronisation suspendue'};
   const message=messages[kind]||kind;panel.textContent=(s?s.name+' · ':'')+message;live.textContent='Collaboration · '+message;live.hidden=!s;
-  $('collabChoose').hidden=!!s;$('collabLeave').hidden=!s;$('collabBackup').hidden=!s;$('collabConflict').hidden=!s?.conflict;
+  $('collabChoose').hidden=!!s&&!!cloud.client.user();$('collabChoose').textContent=s?'Reconnecter le compte':'Choisir un projet partagé';$('collabLeave').hidden=!s;$('collabBackup').hidden=!s;$('collabConflict').hidden=!s?.conflict;
   const people=$('collabPeople');people.replaceChildren();for(const p of s?.people||[]){const e=document.createElement('span');e.textContent=p.email+(p.connections>1?' ('+p.connections+' onglets)':'');people.append(e);}
   $('collabConflictPaths').textContent=s?.conflict?.paths.join(' · ')||'';
  }
- const controller=core.create({client:cloud.client,local,clientId:crypto.randomUUID(),report});
+ const clientId=globalThis.crypto?.randomUUID?.();if(!clientId){panel.textContent='Collaboration nécessite un navigateur récent en HTTPS.';return;}
+ const controller=core.create({client:cloud.client,local,clientId,report});
  async function run(fn){try{await fn();}catch(e){panel.textContent=e.message;}}
  const api={active:controller.active,pending:controller.pending,async join(id){if(!ready)throw Error('Studio en cours de chargement');await controller.join(id);if(timer===null)timer=setInterval(()=>controller.tick(),2500);},async leave(){await controller.leave();if(timer!==null){clearInterval(timer);timer=null;}}};
  window.BoomifyCollaboration=Object.freeze(api);

@@ -6,7 +6,7 @@ const INSTRUMENT_CHOICES=[['bass','Bass / Rave'],['bassdesigner','Bass Designer'
 const instrumentOptions=current=>INSTRUMENT_CHOICES.map(([value,label])=>`<option value="${value}" ${current===value?'selected':''}>${label}</option>`).join('');
 const DRUMS=['kick','clap','hat','open','ride','metal','snare','tom'];const DRUM_LABEL={kick:'Kick',clap:'Clap / Snare',hat:'Hi-hat',open:'Open hat',ride:'Ride',metal:'Metal',snare:'Snare',tom:'Tom'};
 let pianoViewKey=null,pianoSweepBar=0;let editorVisible=true;
-let clipSelection=new Set(),clipClipboard=null,pasteMode=false;let serial=0;const uid=()=>`id${Date.now().toString(36)}${(++serial).toString(36)}`;
+let clipSelection=new Set(),clipClipboard=null,pasteMode=false;let serial=0;const uid=()=>window.BoomifyCollaboration?.active()&&globalThis.crypto?.randomUUID?'id'+crypto.randomUUID():`id${Date.now().toString(36)}${(++serial).toString(36)}`;
 let project={name:'Mon premier track',bpm:150,bars:8,master:.78,tracks:[]},selection={trackId:null,clipId:null},noteLength=2;
 let live=null,loadTrackId=null,projectModified=false;let toastTimer=0,saveTimer=0,rafId=0,dragState=null,playing=false,metronome=false,looping=true,playInterval=null,ctx=null,liveNetwork=null,nextNoteTime=0,stepCounter=0,transportStep=0,loopRange=null,loopAnchor=null,playOrigin=0,playStart=0,scopeRead=new Uint8Array(512);
 let midiAccess=null,midiMonitor=null,midiMonitorBus=null,midiPort='all',midiArmed=false,midiConnecting=false;const midiVoices=new Map(),midiCaptures=new Map(),midiBoundPorts=new Set();

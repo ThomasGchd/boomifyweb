@@ -27,17 +27,20 @@
  function create({url,key,fetcher=fetch,now=()=>Date.now()}){
   let session=null,refreshing=null;
   async function request(path,body,token){
-   const response=await fetcher(url+path,{method:'POST',headers:{apikey:key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body),cache:'no-store'});
-   const raw=await response.text();let data=null;try{data=raw?JSON.parse(raw):null;}catch(_){}
-   if(!response.ok)throw Error(data?.message||data?.msg||data?.error_description||('Erreur cloud HTTP '+response.status));
-   return data;
+   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);
+   try{
+    const response=await fetcher(url+path,{method:'POST',headers:{apikey:key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body),cache:'no-store',signal:controller.signal});
+    const raw=await response.text();let data=null;try{data=raw?JSON.parse(raw):null;}catch(_){}
+    if(!response.ok){const e=Error(data?.message||data?.msg||data?.error_description||('Erreur cloud HTTP '+response.status));e.status=response.status;throw e;}
+    return data;
+   }finally{clearTimeout(timeout);}
   }
   function accept(data){if(!data?.access_token||!data?.refresh_token)throw Error('Session invalide');session={...data,expires:now()+Number(data.expires_in||3600)*1000};return session.user;}
   async function login(email,password){session=null;return accept(await request('/auth/v1/token?grant_type=password',{email,password}));}
   async function token(){
    if(!session)throw Error('Connexion requise');
    if(now()<session.expires-30000)return session.access_token;
-   if(!refreshing){const old=session;refreshing=request('/auth/v1/token?grant_type=refresh_token',{refresh_token:old.refresh_token}).then(data=>{if(session!==old)throw Error('Session fermée');accept(data);return session.access_token;}).catch(e=>{if(session===old)session=null;throw e;}).finally(()=>refreshing=null);}
+   if(!refreshing){const old=session;refreshing=request('/auth/v1/token?grant_type=refresh_token',{refresh_token:old.refresh_token}).then(data=>{if(session!==old)throw Error('Session fermée');accept(data);return session.access_token;}).catch(e=>{if(session===old&&[400,401,403].includes(e.status))session=null;throw e;}).finally(()=>refreshing=null);}
    return refreshing;
   }
   async function rpc(name,args={}){return request('/rest/v1/rpc/boomify_'+name,args,await token());}

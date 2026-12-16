@@ -80,11 +80,11 @@
    if(session||busy)throw Error('Quitte la session actuelle avant de rejoindre');
    busy=true;
    try{
-    const meta=await client.collabTick(id,clientId),r=await client.open(id);
+    const account=client.user?.()?.id||null,meta=await client.collabTick(id,clientId),r=await client.open(id);
     const doc=validate(normalize(r.document));
     const before=snapshot();
     if(!await local.apply(doc,before,true))throw Error('Projet local modifié pendant la connexion ; réessaie');
-    session={id,name:r.name,revision:r.revision,base:doc,conflict:null,people:meta.people||[]};
+    session={id,account,name:r.name,revision:r.revision,base:doc,conflict:null,people:meta.people||[]};
     report('connected',session);
    }catch(e){try{await client.collabLeave(id,clientId);}catch(_){}throw e;}finally{busy=false;}
   }
@@ -92,6 +92,7 @@
    if(!session||busy)return;
    const s=session;busy=true;
    try{
+    if(s.account&&client.user?.()?.id!==s.account)throw Error('Reconnecte le compte qui a rejoint la session.');
     const meta=await client.collabTick(s.id,clientId);s.people=meta.people||[];
     if(s.conflict){report('conflict',s);return;}
     if(meta.revision!==s.revision){
@@ -117,6 +118,7 @@
    if(!session||busy||!session.conflict)throw Error('Aucun conflit à résoudre');
    const s=session;busy=true;
    try{
+    if(s.account&&client.user?.()?.id!==s.account)throw Error('Reconnecte le compte qui a rejoint la session.');
     const r=await client.open(s.id),doc=validate(normalize(r.document)),current=snapshot();
     if(!await local.apply(doc,current,true))throw Error('Projet modifié entre-temps');
     s.base=doc;s.revision=r.revision;s.conflict=null;s.name=r.name;report('connected',s);
@@ -124,8 +126,7 @@
   }
   async function leave(){
    if(busy)throw Error('Synchronisation en cours, réessaie');
-   const s=session;session=null;if(s)try{await client.collabLeave(s.id,clientId);}catch(_){}
-   report('idle',null);
+   const s=session;session=null;busy=true;try{if(s)try{await client.collabLeave(s.id,clientId);}catch(_){}report('idle',null);}finally{busy=false;}
   }
   return {active,pending,join,tick,takeRemote,leave,state:()=>session,busy:()=>busy};
  }

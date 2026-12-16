@@ -40,3 +40,5 @@ jobs:
           psql -h localhost -U postgres -d boomify_test -v ON_ERROR_STOP=1 -f tests/cloud-auth-bootstrap.sql
           psql -h localhost -U postgres -d boomify_test -v ON_ERROR_STOP=1 -f supabase/boomify-cloud.sql
           psql -h localhost -U postgres -d boomify_test -v ON_ERROR_STOP=1 -f tests/cloud-auth-verify.sql
+          psql -h localhost -U postgres -d boomify_test -v ON_ERROR_STOP=1 -f supabase/boomify-collaboration.sql
+          psql -h localhost -U postgres -d boomify_test -v ON_ERROR_STOP=1 -f tests/collaboration-permissions.sql
