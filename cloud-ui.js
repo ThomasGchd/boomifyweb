@@ -12,6 +12,7 @@
   const rows=await client.list(),container=$('cloudList');container.replaceChildren();
   if(!rows.length)container.append(element('p','Aucun projet cloud.','help'));
   for(const p of rows){
+   if(p.name.startsWith(window.BoomifyPatterns.PREFIX)){const row=element('div',null,'cloud-row'),actions=element('div',null,'cloud-row-actions');row.append(element('strong',p.name),element('small','Pattern · à insérer depuis Projet → Mes patterns'));if(p.role==='owner')actions.append(button('Supprimer',async()=>{if(!confirm('Supprimer ce pattern cloud ?'))return;await client.remove(p.id,p.revision);await list();}));row.append(actions);container.append(row);continue;}
    const row=element('div',null,'cloud-row'),actions=element('div',null,'cloud-row-actions');
    row.append(element('strong',p.name),element('small',({owner:'Propriétaire',editor:'Modification',reader:'Lecture'}[p.role]||p.role)+' · V'+p.revision+' · '+new Date(p.updated_at).toLocaleString('fr-FR')));
    actions.append(button('Ouvrir',async()=>{if(window.BoomifyCollaboration?.active())throw Error('Quitte la session avant d’ouvrir un autre projet.');if(!confirm('Ouvrir « '+p.name+' » ? Le projet local courant sera remplacé. Annule pour exporter une sauvegarde JSON si nécessaire.'))return;const r=await client.open(p.id);window.BoomifyCloud.validate(r.document);if(!await local.open(r.document))throw Error('Ouverture du projet impossible');linked={id:r.id,revision:r.revision};dialog.close();status('Projet ouvert.');}));

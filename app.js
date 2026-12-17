@@ -84,7 +84,7 @@ function renderSelectionActions(){
  $('#deleteClip').disabled=!count;
  $('#deleteClip').textContent=count>1?'✕ '+count+' clips':'✕ Clip';
  $('#copyClip').disabled=!count;
- $('#copyClips').disabled=!count;
+ $('#copyClips').disabled=!count;$('#savePatternBtn').disabled=!count;
  for(const id of ['pasteClip','pasteClips']){
   const btn=$('#'+id);
   btn.disabled=!clipClipboard;btn.classList.toggle('paste-active',pasteMode);
@@ -1423,7 +1423,7 @@ $('#fxStrip').addEventListener('pointerdown',e=>{const p=e.target.closest('[data
 $('#fxStrip').addEventListener('pointermove',e=>{if(!mixDrag||mixDrag.id!==e.pointerId||mixDrag.track!==selectedTrack())return;const svg=$('#peqGraph');if(!svg)return;const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse()),t=mixDrag.track,m=window.BoomifyChannelStrip,eq=m.eqSettings(t.parametricEQ);eq.enabled=true;eq.bands[mixBand].frequency=Math.round(20*1000**Math.max(0,Math.min(1,(pt.x-34)/530)));eq.bands[mixBand].gain=Math.round(Math.max(-18,Math.min(18,(110-pt.y)/4))*10)/10;t.parametricEQ=eq;$('#peqEnabled').checked=true;$('#peqFrequency').value=eq.bands[mixBand].frequency;$('#peqGain').value=eq.bands[mixBand].gain;const node=liveNetwork?.nodes.get(t.id);if(node?.channelStrip)m.sync(node.channelStrip,t);drawChannelEQ(t);});
 for(const type of ['pointerup','pointercancel','lostpointercapture'])$('#fxStrip').addEventListener(type,e=>{if(mixDrag?.id===e.pointerId){const t=mixDrag.track;mixDrag=null;if(project.tracks.includes(t))markChange('channel-drag-'+t.id);}});
 window.addEventListener('keydown',e=>{
- if($('#midiImportDialog')?.open||$('#sampleLabDialog')?.open||$('#sampleLibraryDialog')?.open)return;
+ if($('#midiImportDialog')?.open||$('#sampleLabDialog')?.open||$('#sampleLibraryDialog')?.open||$('#patternsDialog')?.open)return;
  if(e.key==='Escape'){closeToolbarMenus();setLibraryVisible(false);setViewMenu(false);if(pasteMode)setPasteMode(false);return;}
  const tag=e.target.tagName.toLowerCase(),inField=['input','textarea','select'].includes(tag),ctrl=e.ctrlKey||e.metaKey;
  if(ctrl&&e.key.toLowerCase()==='s'){e.preventDefault();$('#saveBtn').click();return;}
@@ -1656,6 +1656,47 @@ $('#libraryUse').addEventListener('click',()=>libraryRun(async()=>{
 }));
 $('#libraryClose').addEventListener('click',()=>{if(!libraryBusy)libraryDialog.close();});libraryDialog.addEventListener('cancel',e=>{if(libraryBusy)e.preventDefault();});libraryDialog.addEventListener('close',()=>{libraryStop();libraryTarget=null;librarySelected=null;});
 $('#labLibrarySave').addEventListener('click',async()=>{const s=lab;if(!s?.result||labBusy)return;const file=labFile(s),name=prompt('Nom du sample',file.name.replace(/\.wav$/i,''))?.trim();if(!name)return;labBusy=true;$('#labLibrarySave').disabled=true;try{await librarySave(file,{name,filename:file.name,category:s.kind==='pad'?libraryCategory(s.pad):s.kind==='synth'?'Lead':'Autre',tags:''},s.result);labStatus('Sample conservé dans ta bibliothèque.');}catch(e){labStatus(e.message);}finally{labBusy=false;$('#labLibrarySave').disabled=false;}});
+// Reusable clip patterns; a fresh independent track for each source track.
+const patternCore=window.BoomifyPatterns,patternStore=patternCore.create(window.indexedDB),patternDialog=$('#patternsDialog');
+let patternDraft=null,patternBusy=false,patternOwner=null,patternRows=[];
+const patternGuard=p=>window.BoomifyCloud.validate(p);
+const patternStatus=s=>$('#patternStatus').textContent=s;
+const patternClient=()=>window.BoomifyCloudSession?.client;
+function patternShow(p){patternDraft=p;$('#patternInfo').textContent=p?p.name+' · '+p.tracks.length+' piste(s) · '+p.tracks.reduce((n,t)=>n+t.clips.length,0)+' case(s) · '+p.bars+' mesure(s) · '+p.bpm+' BPM source':'Sélectionne un pattern.';for(const id of ['patternLocalSave','patternExport','patternCloudSave','patternInsert'])$('#'+id).disabled=!p;}
+async function patternRun(fn){if(patternBusy)return;patternBusy=true;try{await fn();}catch(e){patternStatus(e.message);}finally{patternBusy=false;}}
+async function patternRefresh(){
+ const rows=await patternStore.list();patternRows=rows.sort((a,b)=>b.updated-a.updated);const box=$('#patternList');box.replaceChildren();
+ for(const row of patternRows){const line=document.createElement('div'),b=document.createElement('button'),del=document.createElement('button');line.className='pattern-row';b.className='btn';b.textContent=row.document.name;del.className='btn small';del.textContent='Retirer';b.onclick=()=>{if(!patternBusy)patternShow(row.document);};del.onclick=()=>patternRun(async()=>{if(confirm('Retirer ce pattern local ?')){await patternStore.remove(row.id);await patternRefresh();}});line.append(b,del);box.append(line);}
+ if(!rows.length)box.textContent='Aucun pattern local.';
+}
+async function patternCloudRefresh(){
+ const c=patternClient(),box=$('#patternCloudList');box.replaceChildren();if(!c?.user()){box.textContent='Connecte-toi dans Projet → Mes projets cloud, puis reviens ici.';return;}
+ const rows=(await c.list()).filter(r=>r.name.startsWith(patternCore.PREFIX));
+ for(const r of rows){const line=document.createElement('div'),b=document.createElement('button');line.className='pattern-row';b.className='btn';b.textContent=r.name.slice(patternCore.PREFIX.length);b.onclick=()=>patternRun(async()=>{const x=await c.open(r.id);patternShow(patternCore.validate(x.document,patternGuard));patternStatus('Pattern cloud chargé.');});line.append(b);box.append(line);}
+ if(!rows.length)box.textContent='Aucun pattern cloud.';
+}
+function openPatterns(p=null){
+ if(patternDialog.open||patternBusy)return;patternOwner=project;$('#patternStart').value=String((selectedClip()?.start??Math.floor(transportStep/16))+1);patternShow(p);patternDialog.showModal();patternRun(async()=>{try{await patternRefresh();}catch(e){patternStatus(e.message);}await patternCloudRefresh();});
+}
+$('#savePatternBtn').addEventListener('click',()=>{try{const refs=selectedClipRefs();if(!refs.length)return;const name=prompt('Nom du pattern',refs[0].track.name)?.trim();if(!name)return;const p=patternCore.capture(serialize(true),refs.map(r=>r.clip.id),name,patternGuard);openPatterns(p);patternStatus('Pattern capturé. Enregistre-le ou exporte-le.');}catch(e){toast(e.message);}});
+$('#patternsBtn').addEventListener('click',()=>openPatterns());
+$('#patternLocalSave').addEventListener('click',()=>patternRun(async()=>{if(!patternDraft)return;await patternStore.put(globalThis.crypto?.randomUUID?.()||uid(),patternDraft);await patternRefresh();patternStatus('Pattern enregistré sur ce PC.');}));
+$('#patternCloudSave').addEventListener('click',()=>patternRun(async()=>{const c=patternClient();if(!c?.user())throw Error('Connecte-toi d’abord dans Mes projets cloud.');if(!patternDraft)return;await c.save(patternDraft,null,null,patternCore.PREFIX+patternDraft.name);await patternCloudRefresh();patternStatus('Pattern enregistré dans le cloud.');}));
+$('#patternExport').addEventListener('click',()=>{if(patternDraft&&!patternBusy)download(slug(patternDraft.name)+'.boomify-pattern.json',JSON.stringify(patternDraft,null,2),'application/json');});
+$('#patternImport').addEventListener('click',()=>{if(!patternBusy)$('#patternFile').click();});
+$('#patternFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;patternRun(async()=>{if(f.size>patternCore.LIMIT)throw Error('Fichier supérieur à 10 Mio');patternShow(patternCore.validate(JSON.parse(await f.text()),patternGuard));patternStatus('Pattern importé.');});});
+$('#patternInsert').addEventListener('click',()=>patternRun(async()=>{
+ if(!patternDraft||patternOwner!==project)throw Error('Projet changé, rouvre la bibliothèque.');
+ const start=Number($('#patternStart').value)-1,p=patternCore.plan(patternDraft,start,project.tracks.length,uid,patternGuard),owner=project;
+ const tracks=[];
+ for(const raw of p.tracks){const t={...makeTrack(raw.type,raw.name,raw.inst),...raw,buffer:null,waveform:null};if(t.type==='audio'&&t.sampleDataUrl){const blob=await(await fetch(t.sampleDataUrl)).blob();t.buffer=await decodeAudio(await blob.arrayBuffer());t.waveform=waveformPath(t.buffer);t.sampleId=uid();await window.BoomifyStorage.saveSample(t.sampleId,blob);}tracks.push(t);}
+ const missing=await restoreDrumSamples(tracks);if(missing.length)throw Error('Samples de batterie manquants : '+missing.join(', '));
+ if(owner!==project||project.tracks.length+tracks.length>70)throw Error('Projet changé ou limite de pistes atteinte');
+ if(window.BoomifyCollaboration?.active()){const candidate=JSON.parse(JSON.stringify(serialize(true)));candidate.bars=Math.max(candidate.bars,p.end);candidate.tracks.push(...tracks.map(({buffer,waveform,...t})=>t));patternGuard(candidate);}
+ if(playing)stop();project.tracks.push(...tracks);project.bars=Math.max(project.bars,p.end);selection={trackId:tracks[0].id,clipId:tracks[0].clips[0].id};clipSelection=new Set(tracks.flatMap(t=>t.clips.map(c=>c.id)));markChange();syncHeader();renderAll();patternDialog.close();toast('Pattern inséré. '+p.warnings.join(' ; '));
+}));
+$('#patternClose').addEventListener('click',()=>{if(!patternBusy)patternDialog.close();});patternDialog.addEventListener('cancel',e=>{if(patternBusy)e.preventDefault();});
+$('#patternCloudRefresh').addEventListener('click',()=>patternRun(patternCloudRefresh));
 // Collaboration applies only complete, validated remote snapshots, preserving local audio references.
 let collabPointer=false,collabLastInteraction=0;
 for(const kind of ['pointerdown','keydown','input','dragstart'])document.addEventListener(kind,()=>{collabLastInteraction=performance.now();if(kind==='pointerdown'||kind==='dragstart')collabPointer=true;},true);
@@ -1663,7 +1704,7 @@ for(const kind of ['pointerup','pointercancel','dragend'])document.addEventListe
 window.addEventListener('blur',()=>{collabPointer=false;});
 function collaborationCanApply(){
  const focus=document.activeElement,typing=focus?.matches?.('input:not([type=button]):not([type=checkbox]):not([type=range]),textarea,select,[contenteditable=true]')&&!focus.closest('#collaborationPane,#cloudDialog');
- return !playing&&!exportBusy&&!$('#midiImportDialog')?.open&&!$('#sampleLabDialog')?.open&&!$('#sampleLibraryDialog')?.open&&!collabPointer&&!typing&&performance.now()-collabLastInteraction>400&&$('#loader').style.display!=='flex';
+ return !playing&&!exportBusy&&!$('#midiImportDialog')?.open&&!$('#sampleLabDialog')?.open&&!$('#sampleLibraryDialog')?.open&&!$('#patternsDialog')?.open&&!collabPointer&&!typing&&performance.now()-collabLastInteraction>400&&$('#loader').style.display!=='flex';
 }
 async function applyCollaborativeDocument(documentData,expected,explicit=false){
  const core=window.BoomifyCollaborationCore,cloud=window.BoomifyCloud;
