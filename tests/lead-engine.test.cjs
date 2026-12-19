@@ -1,7 +1,9 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),lead=require('../lead-engine.js');
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,a+' != '+b);
-const models=['hardLead','hardcoreLead','industrialLead','tranceLead'];
-test('distinct models and no changes to legacy instruments',()=>{assert.equal(lead.supports('lead'),false);assert.equal(lead.settings('lead'),null);assert.equal(new Set(models.map(id=>JSON.stringify(lead.settings(id)))).size,4);});
+const legacy=['hardLead','hardcoreLead','industrialLead','tranceLead'];
+const newModels=['acidNeedle','acidPulse','psyBass','neuroBass','technoStab','rawLead','metallicPluck','darkPad'];
+const models=[...legacy,...newModels];
+test('distinct models and no changes to legacy instruments',()=>{assert.equal(lead.supports('lead'),false);assert.equal(lead.settings('lead'),null);assert.equal(new Set(models.map(id=>JSON.stringify(lead.settings(id)))).size,models.length);});
 test('settings clamp and invalid values fall back to per-model defaults',()=>{const s=lead.settings('hardLead',{pitch:-99,unison:99,wave:'bad',attack:NaN});assert.equal(s.pitch,-24);assert.equal(s.unison,7);assert.equal(s.wave,'sawtooth');assert.equal(s.attack,8);assert.equal(lead.settings('hardLead').pitch,0);});
 test('unison is symmetric, octave is exact and gain sums to unity',()=>{const p=lead.voicePlan('hardLead',{unison:3,spread:30,octave:40},69,.2,.9);assert.deepEqual(p.voices.map(v=>v.detune),[-30,0,30,0]);near(p.voices.at(-1).hz,880);near(p.voices.reduce((a,v)=>a+v.level,0),1);});
 test('signed pitch envelopes converge from both directions',()=>{near(lead.voicePlan('hardLead',{pitch:-12},69,.2,1).pitchRatio,.5);near(lead.voicePlan('hardLead',{pitch:12},69,.2,1).pitchRatio,2);});
@@ -10,3 +12,5 @@ function simulate(id,custom){const nodes=[];const param=()=>({value:0,events:[],
 test('all voices and FM modulators stop, all audio automation is finite',()=>{for(const id of models){const n=simulate(id,{pitch:12});assert.ok(n.some(v=>v.kind==='osc'));for(const v of n){if(v.kind==='osc')assert.ok(v.off>v.on);for(const p of [v.gain,v.frequency])assert.ok(p.events.every((e,i)=>e.every(Number.isFinite)&&(!i||e[1]>=p.events[i-1][1])));}}});
 test('zero drive stays linear and FM can be disabled',()=>{const n=simulate('industrialLead',{unison:1,octave:0,fm:0,drive:0});assert.equal(n.filter(v=>v.kind==='osc').length,1);const c=n.find(v=>v.kind==='shape').curve;near(c[3072],.5);});
 test('preview and sequencer share voice routing and independent settings',()=>{const fs=require('node:fs'),s=fs.readFileSync(require('node:path').join(__dirname,'../app.js'),'utf8');assert.ok(s.includes('window.BoomifyLeads.play(ac,dest,when,pitch,dur,vel,inst,acidSettings.leadDesigners?.[inst])'));assert.ok(s.includes('selectedTrack()||{}'));for(const id of models)assert.ok(s.includes('["'+id+'",'));});
+
+test('new native models expose a distinct filter envelope and valid short-note sweep',()=>{for(const id of newModels){const n=simulate(id,{}),f=n.find(x=>x.kind==='filter');assert.equal(f.frequency.events.length,3,id);assert.ok(f.frequency.events.every((e,i)=>e[0]>0&&(!i||e[1]>=f.frequency.events[i-1][1])));}});

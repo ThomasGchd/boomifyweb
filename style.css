@@ -131,3 +131,19 @@
 #patternsDialog{width:min(760px,94vw);max-height:88dvh;overflow:auto;background:#172536;border:1px solid #536681;border-radius:12px;color:var(--txt);padding:18px}#patternsDialog::backdrop{background:#050a12b8}.pattern-row{display:flex;gap:6px;margin:6px 0}.pattern-row button:first-child{flex:1;white-space:normal;overflow-wrap:anywhere}#patternInfo,#patternStatus{color:#d5c6ff;overflow-wrap:anywhere}#patternList,#patternCloudList{max-height:260px;overflow:auto}#patternStart{width:75px}
 
 #soundSettingsDialog{width:min(720px,94vw);max-height:88dvh;overflow:auto;background:#172536;border:1px solid #536681;border-radius:12px;color:var(--txt);padding:18px}#soundSettingsDialog::backdrop{background:#050a12b8}#soundSettingsText{width:100%;box-sizing:border-box;min-height:180px;background:#101b28;color:#e5e9f4;border:1px solid #536681;border-radius:6px;padding:10px;font:13px monospace;resize:vertical}#soundSettingsStatus{color:#d5c6ff;overflow-wrap:anywhere}
+
+#autoMixDialog{width:min(820px,94vw);max-height:88dvh;overflow:auto;background:#172536;border:1px solid #536681;border-radius:12px;color:var(--txt);padding:18px}
+#autoMixDialog::backdrop{background:#050a12b8}
+.auto-mix-options{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0;align-items:center}
+.auto-mix-options input[type=number]{width:75px}
+#autoMixRoles{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:7px;max-height:220px;overflow:auto;padding:8px 0}
+.auto-mix-role{display:flex;flex-direction:column;gap:5px;min-width:0;background:#101b28;padding:8px;border-radius:6px}
+.auto-mix-role span{overflow-wrap:anywhere}
+#autoMixStatus{color:#d5c6ff;overflow-wrap:anywhere}
+.auto-mix-peaks{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin:10px 0}
+.auto-mix-peaks div{display:grid;gap:5px;padding:12px;background:#101b28;border:1px solid #536681;border-radius:6px}
+.auto-mix-peaks strong{font-size:18px;color:#a6e2c1;font-variant-numeric:tabular-nums}
+.auto-mix-table{overflow:auto;max-height:260px}
+.auto-mix-table table{border-collapse:collapse;width:100%;font-size:12px}
+.auto-mix-table th,.auto-mix-table td{text-align:left;padding:8px;border-bottom:1px solid #33445b}
+.auto-mix-table td small{display:block;color:#a6b1c6}
